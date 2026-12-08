@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,4 +30,11 @@ jobs:
         with:
           path: dist
       - id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true      # GitHub 쪽 일시 오류가 잦아 한 번 더 시도
+      - name: 잠시 기다린 뒤 다시 배포
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
