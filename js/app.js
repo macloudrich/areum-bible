@@ -277,9 +277,12 @@ route(/^\/drawer(?:\?tab=(bm|hl|rec))?$/, async (tab) => {
   const draw = async (keepScroll) => {
     const y = window.scrollY;
     const bmN = bookmarks.all().length, hlN = highlights.list().length;
+    const cnt = (n) => `<i class="cnt${n ? '' : ' zero'}">${n > 999 ? '999+' : n}</i>`;
+    const tabBtn = (id, icon, label, n) => `<button class="dtab${DR.tab === id ? ' on' : ''}" data-tab="${id}" aria-label="${label}${n != null ? ` ${n}개` : ''}"><span class="ti">${ic(icon)}${n != null ? cnt(n) : ''}</span><span class="tl">${label}</span></button>`;
     let h = `<div class="rhead"><p class="display">내 서랍</p></div>
-      <div class="seg dtabs"><button class="${DR.tab === 'bm' ? 'on' : ''}" data-tab="bm">북마크 <span>${bmN}</span></button><button class="${DR.tab === 'hl' ? 'on' : ''}" data-tab="hl">하이라이트 <span>${hlN}</span></button><button class="${DR.tab === 'rec' ? 'on' : ''}" data-tab="rec">나의 기록</button></div>`;
-    if (DR.tab === 'rec') { view.innerHTML = h + recordHTML(); bindTabs(); return; }
+      <div class="dbar"><div class="dtabs">${tabBtn('bm', 'mark', '북마크', bmN)}${tabBtn('hl', 'palette', '하이라이트', hlN)}${tabBtn('rec', 'award', '나의 기록', null)}</div>`;
+    const barEnd = (tools) => `${tools}</div>`;
+    if (DR.tab === 'rec') { view.innerHTML = h + barEnd('') + recordHTML(); bindTabs(); return; }
     // 목록 만들기
     let items = DR.tab === 'bm' ? bookmarks.all().map((x) => ({ ...x })) : highlights.list();
     const total = items.length;
@@ -287,11 +290,12 @@ route(/^\/drawer(?:\?tab=(bm|hl|rec))?$/, async (tab) => {
     items.sort(DR.sort === 'bible' ? (p, q) => order(p) - order(q) : (p, q) => q.t - p.t || order(p) - order(q));
     if (DR.q.trim()) { await textOf(items); const q = DR.q.trim().replace(/\s+/g, ''); items = items.filter((x) => (refName(x.b, x.c, x.v) + x.text).replace(/\s+/g, '').includes(q)); }
     const shown = items.slice(0, DR.limit); await textOf(shown);
-    h += `<div class="dtools">
-        <div class="dsearch">${ic('search')}<input type="text" id="dq" placeholder="담은 말씀에서 찾기 (예: 사랑)" value="${esc(DR.q)}" enterkeyhint="search"></div>
-        <div class="chips"><button class="chip${DR.sort === 'recent' ? ' on' : ''}" data-sort="recent">최근 담은 순</button><button class="chip${DR.sort === 'bible' ? ' on' : ''}" data-sort="bible">성경 순서</button></div>
-        ${DR.tab === 'hl' ? `<div class="chips">${[0, 1, 2, 3].map((k) => `<button class="chip cf${DR.color === k ? ' on' : ''}" data-color="${k}">${k ? `<i class="dot d${k}"></i>` : ''}${k ? HL_NAME[k] : '전체'}</button>`).join('')}</div>` : ''}
-      </div>`;
+    h += barEnd(`<div class="dfilter${DR.tab === 'hl' ? '' : ' solo'}">
+        <div class="dsort" role="group" aria-label="정렬"><button class="${DR.sort === 'recent' ? 'on' : ''}" data-sort="recent">${ic('cal')}최근순</button><button class="${DR.sort === 'bible' ? 'on' : ''}" data-sort="bible">${ic('book')}성경순</button></div>
+        ${DR.tab === 'hl' ? `<div class="dcolors" role="group" aria-label="색 거르기">${[0, 1, 2, 3].map((k) => `<button class="sw${k ? ' d' + k : ' all'}${DR.color === k ? ' on' : ''}" data-color="${k}" aria-label="${k ? HL_NAME[k] : '전체'}" aria-pressed="${DR.color === k}">${k ? '' : '전체'}</button>`).join('')}</div>` : ''}
+      </div>`);
+    h += `<div class="dsearch">${ic('search')}<input type="text" id="dq" placeholder="담은 말씀에서 찾기 (예: 사랑)" value="${esc(DR.q)}" enterkeyhint="search">${DR.q ? `<button class="dclear" aria-label="지우기">${ic('x')}</button>` : ''}</div>`;
+    if (DR.tab === 'hl' && DR.color) h += `<p class="dnote"><i class="dot d${DR.color}"></i>${HL_NAME[DR.color]} 표시만 보는 중 · ${items.length}개</p>`;
     if (!total) h += `<div class="empty">${ic(DR.tab === 'bm' ? 'mark' : 'palette')}<p>${DR.tab === 'bm' ? '아직 담은 북마크가 없어요.<br>읽다가 절을 누르고 <b>북마크</b>를 눌러 보세요.' : '아직 표시한 말씀이 없어요.<br>읽다가 절을 누르고 <b>색깔 동그라미</b>를 눌러 보세요.'}</p><a class="btn soft" href="#/books">성경 읽으러 가기</a></div>`;
     else if (!items.length) h += `<div class="empty">${ic('search')}<p>조건에 맞는 말씀이 없어요.</p></div>`;
     else if (DR.sort === 'bible') {
@@ -304,6 +308,7 @@ route(/^\/drawer(?:\?tab=(bm|hl|rec))?$/, async (tab) => {
     view.innerHTML = h; bindTabs();
     if (keepScroll) window.scrollTo(0, y);
     const dq = $('#dq'); let tmr;
+    const clr = view.querySelector('.dclear'); if (clr) clr.onclick = () => { DR.q = ''; draw(true); };
     dq.oninput = () => { clearTimeout(tmr); tmr = setTimeout(async () => { DR.q = dq.value; DR.limit = 20; await draw(true); const n = $('#dq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); };
     view.querySelectorAll('[data-sort]').forEach((x) => (x.onclick = () => { DR.sort = x.dataset.sort; DR.limit = 20; draw(true); }));
     view.querySelectorAll('[data-color]').forEach((x) => (x.onclick = () => { DR.color = +x.dataset.color; DR.limit = 20; draw(true); }));
