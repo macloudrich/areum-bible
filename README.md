@@ -28,11 +28,17 @@
 2. 저장소를 **비공개**로 전환(또는 본문을 별도 비공개 저장소에 보관). `data/nkrv/` 는 `.gitignore` 로 막혀 있음
 3. `python3 scripts/build_version.py 받은파일.txt --id nkrv --name 개역개정 --attribution "성경전서 개역개정판 © 대한성서공회 …"`
    - 장·절 구성이 개역한글과 다르면 목록을 보여 주고 멈춤. 본문은 수정하지 않음
-4. `sw.js` 의 `VERSION` 숫자 올리기 → 설정 화면 "성경 번역본"에서 선택 가능
+4. 배포(main 에 올리기) → 설정 화면 "성경 번역본"에서 선택 가능 (버전은 자동 기입)
 5. 비공개 저장소는 무료 GitHub Pages 불가 → Cloudflare Pages 로 연결하거나 GitHub Pro
 
+## 자동 업데이트 (배포하면 바로 반영)
+- `main` 에 올리면 Actions 가 버전(날짜-커밋)을 `sw.js`·`js/config.js` 에 자동 기입해 배포 → **버전 숫자를 손으로 바꿀 필요 없음**
+- 앱은 열 때·다시 화면에 띄울 때·30분마다 새 버전을 확인하고, 새 버전이면 바로 새로고침 ("새 버전으로 업데이트했어요")
+- 낭독 중이거나 카드·설정 창이 열려 있으면 다음 화면 이동 때 새로고침
+- 파일은 항상 서버 최신본 우선, 인터넷이 없을 때만 저장본 사용. 성경 본문·글꼴 저장본은 버전이 바뀌어도 유지
+- 현재 버전: 설정 화면 맨 아래
+
 ## 수정 시 주의
-- 파일을 고치면 `sw.js` 의 `VERSION` 숫자를 올려야 기존 사용자에게 반영됩니다.
 - 본문 재생성: `python3 scripts/build_pwa_data.py <bible_1961_krv.json> --commit <해시>`
 - 테스트: `node --test tests/parse.test.mjs`, `python3 tests/e2e.py`(로컬 서버 8765 필요)
 

@@ -71,7 +71,7 @@ def main():
         if v['id'] == a.id: v.update(name=a.name, available=True); v.pop('note', None); break
     else: vj['versions'].append({'id': a.id, 'name': a.name, 'available': True})
     json.dump(vj, open(vp, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-    print(f'OK {a.name}: {len(data)}절 → data/{a.id}/ (sw.js 의 VERSION 숫자를 올리세요)')
+    print(f'OK {a.name}: {len(data)}절 → data/{a.id}/')
 
 if __name__ == '__main__':
     main()

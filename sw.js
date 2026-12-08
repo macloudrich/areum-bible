@@ -1,30 +1,35 @@
-// 서비스 워커: 한 번 열어 본 뒤에는 인터넷 없이도 읽을 수 있게 파일을 저장해 둔다.
-// 앱 파일이나 본문을 고치면 VERSION 숫자를 올려야 기존 사용자에게 새 파일이 전달된다.
-const VERSION = 'v6';
-const CACHE = 'bible-' + VERSION;
+// 서비스워커 — "배포하면 바로 반영" 방식 (매일한장과 같은 방식)
+// 1) 앱 파일·본문은 항상 서버에 새 버전이 있는지 먼저 확인(no-cache)하고, 인터넷이 없을 때만 저장본을 쓴다.
+// 2) VERSION 은 배포할 때 GitHub Actions 가 자동으로 바꾼다(scripts/build_dist.sh). 손으로 고칠 필요 없음.
+const VERSION = 'dev';
+const CACHE = 'bible-app-' + VERSION;       // 앱 화면 파일(버전마다 새로)
+const DATA_CACHE = 'bible-data';             // 성경 본문(버전이 바뀌어도 유지, 바뀐 파일만 새로 받음)
+const FONT_CACHE = 'bible-fonts';            // 글꼴(유지)
+const KEEP = [CACHE, DATA_CACHE, FONT_CACHE];
 const SHELL = ["./", "index.html", "install.html", "share.html", "manifest.webmanifest", "css/app.css", "js/app.js", "js/books.js", "js/parse.js", "js/data.js", "js/store.js", "js/tts.js", "js/voice.js", "js/install.js", "js/qr.js","js/courses.js","js/card.js","js/config.js","js/fonts.js","js/icons.js","js/votd.js", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "data/versions.json","data/krv/index.json"];
-const FONT_CACHE = 'bible-fonts'; // 글꼴은 버전이 바뀌어도 지우지 않는다
-const FONT_HOSTS = ['cdn.jsdelivr.net', 'hangeul.pstatic.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const BOOKS = Array.from({ length: 66 }, (_, i) => `data/krv/books/${i}.json`);
+const FONT_HOSTS = ['cdn.jsdelivr.net', 'hangeul.pstatic.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const isData = (path) => /\/data\//.test(path);
 
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await c.addAll(SHELL);                                   // 필수 파일
-    await Promise.allSettled(BOOKS.map((u) => c.add(u)));    // 성경 66권(실패해도 설치는 진행)
-    self.skipWaiting();
+    await c.addAll(SHELL.map((f) => new Request(f, { cache: 'reload' })));
+    const d = await caches.open(DATA_CACHE);   // 본문은 아직 없는 권만 미리 받기
+    await Promise.allSettled(BOOKS.map(async (u) => { if (!(await d.match(u))) await d.add(u); }));
   })());
+  self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k.startsWith('bible-') && k !== CACHE && k !== FONT_CACHE) await caches.delete(k);
+    for (const k of await caches.keys()) if (!KEEP.includes(k)) await caches.delete(k);
     await self.clients.claim();
   })());
 });
 self.addEventListener('fetch', (e) => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET') return;
-  if (FONT_HOSTS.includes(url.hostname)) {           // 글꼴: 한 번 받으면 저장해 두고 오프라인에서도 사용
+  if (FONT_HOSTS.includes(url.hostname)) {           // 글꼴: 한 번 받으면 계속 사용
     e.respondWith((async () => {
       const c = await caches.open(FONT_CACHE), hit = await c.match(req);
       if (hit) return hit;
@@ -33,11 +38,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   if (url.origin !== location.origin) return;
+  // 같은 사이트 파일: 서버 먼저(no-cache = 바뀐 게 없으면 304로 가볍게), 실패하면 저장본
   e.respondWith((async () => {
-    const c = await caches.open(CACHE);
-    const hit = await c.match(req, { ignoreSearch: true });
-    if (hit) return hit;
-    try { const res = await fetch(req); if (res.ok) c.put(req, res.clone()); return res; }
-    catch { if (req.mode === 'navigate') return (await c.match('index.html')) || Response.error(); return Response.error(); }
+    const store = await caches.open(isData(url.pathname) ? DATA_CACHE : CACHE);
+    try {
+      const res = await fetch(url.href, { cache: 'no-cache', credentials: 'same-origin' });
+      if (res.ok) store.put(url.pathname.endsWith('/') ? req : url.href, res.clone());
+      return res;
+    } catch {
+      return (await caches.match(req, { ignoreSearch: true })) || (req.mode === 'navigate' ? (await caches.match('index.html')) : null) || Response.error();
+    }
   })());
 });

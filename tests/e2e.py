@@ -86,7 +86,7 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/shots/settings_dark.png')
     # 서비스워커 + 오프라인
     pg.goto(B+'index.html'); pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(2500)
-    n=pg.evaluate("caches.keys().then(async ks=>{const c=await caches.open(ks[0]);return (await c.keys()).length})")
+    n=pg.evaluate("caches.keys().then(async ks=>{let t=0;for(const k of ks.filter(k=>k.startsWith('bible-app')||k=='bible-data')){t+=(await (await caches.open(k)).keys()).length}return t})")
     check('캐시 파일 수(셸 19+책 66)', n>=85, str(n))
     ctx.set_offline(True)
     pg.goto(B+'index.html#/read/65/22'); pg.wait_for_selector('.v',timeout=8000)

@@ -7,7 +7,7 @@ import { ic } from './icons.js';
 import { todayRef } from './votd.js';
 import { COURSES, courseById } from './courses.js';
 import { THEMES, drawCard, toBlob } from './card.js';
-import { APP_NAME } from './config.js';
+import { APP_NAME, APP_VERSION } from './config.js';
 import * as tts from './tts.js';
 import { listen, voiceSupported } from './voice.js';
 import { env, canPromptInstall, promptInstall } from './install.js';
@@ -276,7 +276,7 @@ route(/^\/settings$/, async () => {
       <h2>성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="fontopt ver${v.id === currentVersion() ? ' on' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}><span><span class="nm" style="font-size:1.05rem">${esc(v.name)}</span><small>${v.available ? (v.id === currentVersion() ? '사용 중' : '사용 가능') : esc(v.note || '준비 중')}</small></span>${v.id === currentVersion() ? ic('check') : ''}</button>`).join('')}</div>
       <h2>앱</h2><div class="list"><a class="row" href="install.html">설치 방법 · 다른 분께 알리기<small>›</small></a><a class="row" href="share.html">QR 코드 · 포스터 만들기<small>›</small></a></div>
       <h2>성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint" style="margin-bottom:0">${idx ? esc(idx.note || '') : ''}</p></div>
-      <p class="foot">구절 해설은 다음 단계에서 "참고용"으로 제공될 예정이에요.<br>글꼴: 프리텐다드, 마루부리, 고운바탕, 본명조(Noto Serif KR), 고운돋움 — 모두 무료 글꼴</p>`;
+      <p class="foot">아름성경 · 버전 ${esc(APP_VERSION)}<br>구절 해설은 다음 단계에서 "참고용"으로 제공될 예정이에요.<br>글꼴: 프리텐다드, 마루부리, 고운바탕, 본명조(Noto Serif KR), 고운돋움 — 모두 무료 글꼴</p>`;
     window.scrollTo(0, y);
     bindPrefs(view, draw);
     view.querySelectorAll('[data-ui]').forEach((x) => (x.onclick = () => { S.ui = +x.dataset.ui; settings.save(S); applyTheme(); draw(); }));
@@ -291,4 +291,24 @@ applyTheme();
 document.querySelectorAll('#tabs a').forEach((a) => a.insertAdjacentHTML('afterbegin', ic(a.dataset.i)));
 window.addEventListener('hashchange', render);
 useVersion(S.version).then(async (v) => { S.version = v; idx = await loadIndex(); }).catch(() => {}).finally(render);
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+/* ---------- 자동 업데이트 (매일한장과 같은 방식) ----------
+   앱을 열 때 · 다시 화면에 띄울 때 · 30분마다 새 버전을 확인한다.
+   새 버전이 들어오면 바로 새로고침. 단, 낭독 중이거나 창(카드·설정 시트·절 메뉴)이 열려 있으면
+   사용자를 방해하지 않도록 다음 화면 이동 때 새로고침한다. */
+let pendingReload = false;
+const busy = () => !!document.querySelector('.modal') || !actions.hidden || (window.speechSynthesis && speechSynthesis.speaking);
+function reloadForUpdate() { try { sessionStorage.setItem('bible.updated', '1'); } catch {} location.reload(); }
+window.addEventListener('hashchange', () => { if (pendingReload) reloadForUpdate(); });
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadSW = !!navigator.serviceWorker.controller; let reloaded = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW || reloaded) return; reloaded = true;
+    if (busy()) pendingReload = true; else reloadForUpdate();
+  });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => {
+    r.update();
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update(); });
+    setInterval(() => r.update(), 30 * 60 * 1000);
+  }).catch(() => {});
+}
+try { if (sessionStorage.getItem('bible.updated')) { sessionStorage.removeItem('bible.updated'); setTimeout(() => toast('새 버전으로 업데이트했어요'), 600); } } catch {}
