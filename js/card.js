@@ -6,8 +6,8 @@ export const THEMES = [
   { id: 'paper', name: '종이', bg: ['#fbf6ea', '#efe4cc'], fg: '#2a2418', sub: '#7a6a4c' },
   { id: 'night', name: '밤', bg: ['#252a48', '#0f1226'], fg: '#f5efe0', sub: '#c7bfa6' },
 ];
-const FONT = '"Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
-const SANS = '"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+const FONT = 'MaruBuri, "Noto Serif KR","Nanum Myeongjo","AppleMyungjo","Batang",serif';
+const SANS = '"Pretendard Variable", Pretendard, "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
 /** 띄어쓰기 기준으로 줄바꿈(단어가 한 줄보다 길면 글자 단위로 자름) */
 export function wrap(ctx, text, maxW) {
@@ -24,7 +24,7 @@ export function wrap(ctx, text, maxW) {
   return lines;
 }
 
-export function drawCard(canvas, { text, ref, theme, appName, version = "" }) {
+export function drawCard(canvas, { text, ref, theme, appName, version = '', font = FONT }) {
   const S = 1080, P = 110; canvas.width = canvas.height = S;
   const g = canvas.getContext('2d'), th = THEMES.find((t) => t.id === theme) || THEMES[0];
   const grad = g.createLinearGradient(0, 0, S, S); grad.addColorStop(0, th.bg[0]); grad.addColorStop(1, th.bg[1]);
@@ -33,14 +33,14 @@ export function drawCard(canvas, { text, ref, theme, appName, version = "" }) {
   g.fillStyle = th.sub; g.globalAlpha = 0.25; g.font = `bold 260px ${FONT}`; g.textBaseline = 'top'; g.fillText('“', P - 30, 40); g.globalAlpha = 1;
   // 본문: 영역에 맞게 글자 크기 자동 조절
   const areaH = S - 2 * P - 170; let size = 64, lines;
-  for (; size >= 30; size -= 2) { g.font = `600 ${size}px ${FONT}`; lines = wrap(g, text, S - 2 * P); if (lines.length * size * 1.6 <= areaH) break; }
+  for (; size >= 30; size -= 2) { g.font = `500 ${size}px ${font}`; lines = wrap(g, text, S - 2 * P); if (lines.length * size * 1.6 <= areaH) break; }
   const lh = size * 1.6, top = P + 40 + (areaH - lines.length * lh) / 2;
   g.fillStyle = th.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
   lines.forEach((l, i) => g.fillText(l, S / 2, top + i * lh + lh / 2));
   // 출처
   g.fillStyle = th.sub; g.fillRect(S / 2 - 40, S - P - 120, 80, 3);
   g.font = `bold 44px ${SANS}`; g.fillStyle = th.fg; g.fillText(ref, S / 2, S - P - 70);
-  g.font = `28px ${SANS}`; g.fillStyle = th.sub; g.fillText(`${version} · ${appName}`, S / 2, S - P - 15);
+  g.font = `28px ${SANS}`; g.fillStyle = th.sub; g.fillText(`${version ? version + ' · ' : ''}${appName}`, S / 2, S - P - 15);
   return canvas;
 }
 

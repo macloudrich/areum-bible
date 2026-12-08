@@ -44,3 +44,5 @@ test('코스: 일수 = 장 수, 핵심 구절이 실제로 존재', () => {
     c.days.forEach(([t, kv], i) => { const n = idx.counts[c.book][i]; assert.ok(kv >= 1 && kv <= n, `${c.id} ${i + 1}:${kv} (최대 ${n})`); });
   }
 });
+import { VOTD } from '../js/votd.js';
+test('오늘의 말씀 구절이 모두 존재', () => { for (const [b, c, v] of VOTD) assert.ok(idx.counts[b][c - 1] >= v, `${b} ${c}:${v}`); });

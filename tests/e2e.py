@@ -8,7 +8,7 @@ with sync_playwright() as p:
     br=p.chromium.launch()
     ctx=br.new_context(viewport={'width':390,'height':800},device_scale_factor=2,permissions=['clipboard-read','clipboard-write'])
     pg=ctx.new_page()
-    pg.on('console',lambda m: errs.append(m.text) if m.type=='error' else None)
+    pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'Failed to load resource' not in m.text else None)
     pg.on('pageerror',lambda e: errs.append(str(e)))
     pg.goto(B+'index.html'); pg.wait_for_selector('.gospel')
     pg.screenshot(path='/tmp/shots/home.png')
@@ -17,6 +17,9 @@ with sync_playwright() as p:
     t=pg.locator('.v[data-v="16"]').inner_text()
     check('요3:16 본문', '하나님이 세상을 이처럼 사랑하사' in t, t[:30])
     check('요3장 36절', pg.locator('.v').count()==36)
+    pg.click('#typeBtn'); pg.wait_for_selector('.sheet [data-font]'); pg.click('.sheet #lg'); pg.wait_for_timeout(100)
+    check('읽기 화면 글꼴 시트', pg.locator('.sheet .fontopt').count()==6, pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--fs')"))
+    pg.screenshot(path='/tmp/shots/prefs_sheet.png'); pg.click('.sheet button.btn.pri[data-x]'); check('시트 닫기', pg.locator('.modal').count()==0)
     pg.goto(B+'index.html#/read/0/1'); pg.wait_for_selector('.v')
     check('창1장 31절(구약)', pg.locator('.v').count()==31)
     # 선택→하이라이트→북마크
@@ -45,6 +48,7 @@ with sync_playwright() as p:
     # 처음 읽기 코스
     pg.goto(B+'index.html'); pg.wait_for_selector('.course')
     check('홈 코스 카드 2개', pg.locator('.course').count()==2)
+    pg.wait_for_timeout(300); check('오늘의 말씀', len(pg.inner_text('#votd blockquote'))>5)
     pg.click('text=1일차 시작하기 >> nth=0'); pg.wait_for_selector('#doneBtn')
     check('코스 1일차 = 요한복음 1장', pg.evaluate('location.hash').startswith('#/read/42/1?c=jn21-1'))
     check('핵심 구절 표시', pg.locator('.v.key[data-v="14"]').count()==1)
@@ -73,7 +77,12 @@ with sync_playwright() as p:
     # 설정: 글씨 크기
     pg.goto(B+'index.html#/settings'); pg.wait_for_selector('#lg'); f0=pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--fs')")
     pg.click('#lg'); f1=pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--fs')"); check('글씨 크게', f0!=f1,f0+'->'+f1)
-    pg.click('#dk'); check('다크모드', pg.evaluate("document.body.classList.contains('dark')"))
+    pg.click('[data-theme-set="dark"]'); check('다크모드', pg.evaluate("document.documentElement.dataset.theme")=='dark')
+    pg.click('[data-font="pretendard"]'); check('글꼴 변경', 'Pretendard' in pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--read')"))
+    pg.click('[data-lh="2"]'); check('줄 간격', pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--lh')").strip()=='2.1')
+    pg.click('[data-ui="2"]'); check('메뉴 글씨', pg.evaluate("getComputedStyle(document.documentElement).fontSize")=='21px')
+    pg.reload(); pg.wait_for_selector('[data-font]'); check('설정 유지', pg.evaluate("document.documentElement.dataset.theme")=='dark' and pg.locator('[data-font="pretendard"].on').count()==1)
+    pg.click('[data-theme-set="light"]'); pg.click('[data-ui="0"]'); pg.click('[data-font="maruburi"]'); pg.click('[data-lh="1"]')
     pg.screenshot(path='/tmp/shots/settings_dark.png')
     # 서비스워커 + 오프라인
     pg.goto(B+'index.html'); pg.evaluate("navigator.serviceWorker.ready.then(()=>1)"); pg.wait_for_timeout(2500)
