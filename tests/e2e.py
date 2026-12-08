@@ -30,7 +30,7 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/shots/read.png')
     pg.reload(); pg.wait_for_selector('.v')
     check('새로고침 후 하이라이트 유지', 'h2' in pg.locator('.v[data-v="5"]').get_attribute('class'))
-    pg.goto(B+'index.html#/drawer'); pg.wait_for_selector('h2')
+    pg.goto(B+'index.html#/drawer'); pg.wait_for_selector('.ditem')
     check('서랍에 북마크/하이라이트', '창세기 1장 5절' in pg.inner_text('main'))
     pg.screenshot(path='/tmp/shots/drawer.png')
     # 검색

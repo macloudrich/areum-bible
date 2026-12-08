@@ -272,3 +272,33 @@ main.enter{animation:enter .32s ease-out}
 .pv-wrap>.preview{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:4;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 24px rgba(30,20,5,.12);margin-top:12px}
 .pv-label{display:block;font-family:var(--sans);font-size:.7rem;font-weight:700;color:var(--gold);letter-spacing:.08em;margin-bottom:4px;line-height:1.2}
 .sheet .pv-wrap>.preview{top:-10px}
+/* 내 서랍 */
+.dtabs{position:sticky;top:calc(60px + env(safe-area-inset-top));z-index:3;box-shadow:0 4px 14px rgba(30,20,5,.06)}
+.dtabs button span{font-size:.75rem;color:var(--mute);margin-left:2px}
+.dtabs button.on span{color:var(--pri)}
+.dtools{display:grid;gap:10px;margin:12px 0 14px}
+.dsearch{display:flex;align-items:center;gap:8px;padding:0 16px;border-radius:999px;background:var(--surface);border:1.5px solid var(--line);color:var(--mute)}
+.dsearch input{border:0!important;background:transparent!important;min-height:52px!important;padding:0!important;border-radius:0!important}
+.dsearch:focus-within{border-color:var(--pri)}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:2px}
+.dot.d1{background:#e8c547}.dot.d2{background:#7cc47a}.dot.d3{background:#6aa8e8}
+.dlist{display:grid;gap:10px}
+.ditem{display:flex;align-items:flex-start;gap:4px;background:var(--surface);border-radius:var(--r-md);box-shadow:var(--shadow);border:1px solid color-mix(in srgb,var(--line) 60%,transparent);border-left:6px solid var(--gold);padding:12px 6px 12px 14px}
+.ditem.hk1{border-left-color:#e8c547}.ditem.hk2{border-left-color:#7cc47a}.ditem.hk3{border-left-color:#6aa8e8}
+.dmain{flex:1;min-width:0;text-decoration:none;color:var(--ink)}
+.dref{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:.98rem}
+.dref small{margin-left:auto;color:var(--mute);font-size:.75rem}
+.dtext{margin:6px 0 0;font-family:var(--read);font-size:1rem;line-height:1.6;color:var(--ink);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dtext.full{display:block;-webkit-line-clamp:unset;margin:0 0 16px;font-size:1.1rem}
+.dmore{flex:none;font-size:1.3rem;font-weight:700;background:transparent}
+.dgroup{margin-bottom:12px}
+.dghead{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;padding:8px 6px;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer;border-bottom:1px solid var(--line);margin-bottom:10px}
+.empty{text-align:center;padding:36px 16px;color:var(--mute)}
+.empty>.ic{width:44px;height:44px;color:var(--gold)}
+.empty p{line-height:1.7}
+.menu{display:grid;gap:8px}
+.btn.danger{color:#b3261e;background:color-mix(in srgb,#b3261e 10%,var(--surface))}
+html[data-theme=dark] .btn.danger{color:#ffb4ab}
+.undo{position:fixed;left:16px;right:16px;bottom:calc(var(--nav-h) + 28px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto;z-index:41;display:flex;align-items:center;gap:12px;padding:12px 12px 12px 18px;border-radius:18px;background:var(--ink);color:var(--bg);box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:.95rem;font-weight:600;animation:enter .25s ease-out}
+.undo span{flex:1}
+.undo button{min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--gold);color:#1e1b16;font:inherit;font-weight:800;cursor:pointer}

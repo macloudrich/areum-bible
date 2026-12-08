@@ -1,0 +1,43 @@
+from playwright.sync_api import sync_playwright
+import json, time
+B='http://localhost:8765/index.html'; res=[]
+def ck(n,c,x=''): res.append(c); print('PASS' if c else 'FAIL',n,x)
+now=int(time.time()*1000)
+bm=[{'b':42,'c':3,'v':16,'t':now-3600e3*3}]+[{'b':b,'c':1,'v':v,'t':now-86400e3*(v+1)} for b in (18,39,44) for v in range(1,17)]
+bm=sorted(bm,key=lambda x:-x['t'])
+hl={f'{b}:1:{v}':(v%3)+1 for b in (0,42) for v in range(1,26)}
+hlt={k:now-60e3*i for i,k in enumerate(hl)}
+with sync_playwright() as p:
+    br=p.chromium.launch(); ctx=br.new_context(viewport={'width':390,'height':844},device_scale_factor=2,service_workers='block',permissions=['clipboard-read','clipboard-write']); pg=ctx.new_page()
+    errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
+    pg.goto(B); pg.evaluate(f"localStorage.setItem('bible.bm',{json.dumps(json.dumps(bm))});localStorage.setItem('bible.hl',{json.dumps(json.dumps(hl))});localStorage.setItem('bible.hlt',{json.dumps(json.dumps(hlt))})")
+    pg.goto(B+'#/drawer'); pg.reload(); pg.wait_for_selector('.ditem')
+    ck('탭 3개·개수 표시', pg.locator('.dtabs button').count()==3 and '49' in pg.inner_text('.dtabs') and '50' in pg.inner_text('.dtabs'), pg.inner_text('.dtabs').replace('\n',' '))
+    ck('처음 20개만 + 더 보기', pg.locator('.ditem').count()==20 and '20개 더 보기' in pg.inner_text('#more'))
+    ck('최신순 첫 항목 = 요3:16, 본문 미리보기', '요한복음 3장 16절' in pg.inner_text('.ditem >> nth=0') and '세상을' in pg.inner_text('.ditem >> nth=0'))
+    ck('날짜 표시', '시간 전' in pg.inner_text('.ditem >> nth=0'))
+    pg.screenshot(path='/tmp/shots/drawer_bm.png')
+    pg.click('#more'); pg.wait_for_timeout(300); ck('더 보기 → 40개', pg.locator('.ditem').count()==40)
+    pg.click('[data-sort="bible"]'); pg.wait_for_timeout(400)
+    ck('성경 순서 책별 묶음', pg.locator('.dghead').count()>=2 and '시편' in pg.inner_text('.dghead >> nth=0'), pg.inner_text('.dghead >> nth=0').replace('\n',' '))
+    pg.click('.dghead >> nth=0'); pg.wait_for_timeout(300); ck('묶음 접기', pg.locator('.dgroup >> nth=0').locator('.ditem').count()==0)
+    pg.screenshot(path='/tmp/shots/drawer_group.png')
+    pg.fill('#dq','사랑'); pg.wait_for_timeout(900)
+    n=pg.locator('.ditem').count(); ck('서랍 안 찾기(사랑)', n>=1 and all('사랑' in t for t in pg.locator('.dtext').all_inner_texts()), str(n))
+    pg.fill('#dq',''); pg.wait_for_timeout(800)
+    pg.click('[data-tab="hl"]'); pg.wait_for_timeout(400)
+    ck('하이라이트 탭 색 거르기 버튼', pg.locator('[data-color]').count()==4)
+    pg.click('[data-color="2"]'); pg.wait_for_timeout(400); ck('초록만', pg.locator('.ditem').count()>0 and pg.locator('.ditem:not(.hk2)').count()==0, str(pg.locator('.ditem').count()))
+    pg.screenshot(path='/tmp/shots/drawer_hl.png')
+    first=pg.inner_text('.ditem >> nth=0 >> .dref b'); before=pg.locator('.ditem').count()
+    pg.click('.ditem >> nth=0 >> .dmore'); pg.wait_for_selector('#mDel'); pg.screenshot(path='/tmp/shots/drawer_menu.png')
+    pg.click('#mDel'); pg.wait_for_timeout(300)
+    ck('지우기 + 되돌리기 바', pg.locator('.undo').count()==1 and first not in pg.inner_text('.dlist'), first)
+    pg.screenshot(path='/tmp/shots/drawer_undo.png')
+    pg.click('.undo button'); pg.wait_for_timeout(400); ck('되돌리기 복구', first in pg.inner_text('.dlist') and pg.locator('.ditem').count()==before)
+    pg.click('.ditem >> nth=0 >> .dmore'); pg.click('#mCard'); pg.wait_for_selector('#cardCv'); ck('서랍에서 카드 만들기', True); pg.click('[data-x]')
+    pg.click('[data-tab="rec"]'); pg.wait_for_timeout(300); ck('나의 기록 탭: 통계·배지', pg.locator('.badge-card').count()==12)
+    pg.goto(B+'#/'); pg.wait_for_selector('.pill'); pg.click('.pill.gold'); pg.wait_for_timeout(400); ck('홈 배지 알약 → 나의 기록 탭', pg.locator('.badge-card').count()==12 and pg.locator('#tabs a.on').inner_text().strip().endswith('서랍'))
+    pg.evaluate("localStorage.clear()"); pg.goto(B+'#/drawer?tab=bm'); pg.reload(); pg.wait_for_selector('.empty'); ck('빈 상태 안내', '아직 담은' in pg.inner_text('.empty'))
+    br.close()
+print('JS 오류:',errs or '없음','|',sum(res),'/',len(res))

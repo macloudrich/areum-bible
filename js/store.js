@@ -23,7 +23,13 @@ const key = (b, c, v) => `${b}:${c}:${v}`;
 export const highlights = {
   all: () => get('hl', {}),
   of: (b, c) => { const h = get('hl', {}); const o = {}; for (const k in h) { const [kb, kc, kv] = k.split(':'); if (+kb === b && +kc === c) o[+kv] = h[k]; } return o; },
-  set(b, c, v, color) { const h = get('hl', {}); if (color) h[key(b, c, v)] = color; else delete h[key(b, c, v)]; set('hl', h); },
+  set(b, c, v, color, t) {
+    const h = get('hl', {}), ht = get('hlt', {}), k = key(b, c, v);
+    if (color) { h[k] = color; ht[k] = t || ht[k] || Date.now(); } else { delete h[k]; delete ht[k]; }
+    set('hl', h); set('hlt', ht);
+  },
+  /** 목록: [{b,c,v,k(색),t(표시한 시각, 예전 기록은 0)}] */
+  list: () => { const h = get('hl', {}), ht = get('hlt', {}); return Object.keys(h).map((x) => { const [b, c, v] = x.split(':').map(Number); return { b, c, v, k: h[x], t: ht[x] || 0 }; }); },
 };
 export const bookmarks = {
   all: () => get('bm', []),
@@ -34,6 +40,8 @@ export const bookmarks = {
     else l.unshift({ b, c, v, t: Date.now() });
     set('bm', l); return l.some((x) => x.b === b && x.c === c && x.v === v);
   },
+  remove(b, c, v) { set('bm', get('bm', []).filter((x) => !(x.b === b && x.c === c && x.v === v))); },
+  restore(item) { const l = get('bm', []).filter((x) => !(x.b === item.b && x.c === item.c && x.v === item.v)); l.push(item); l.sort((p, q) => q.t - p.t); set('bm', l); },
 };
 // 코스 진행: { [코스id]: { done: [일차...], at: 마지막 읽은 시각 } }
 export const progress = {

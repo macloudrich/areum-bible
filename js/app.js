@@ -44,7 +44,7 @@ async function render() {
 function onScroll() { document.body.classList.toggle('scrolled', window.scrollY > 70); }
 window.addEventListener('scroll', onScroll, { passive: true });
 function mark(h) {
-  const t = h === '/' ? 'home' : h.startsWith('/books') || h.startsWith('/read') ? 'books' : h.slice(1).split('/')[0];
+  const t = h === '/' ? 'home' : h.startsWith('/books') || h.startsWith('/read') ? 'books' : h.slice(1).split(/[/?]/)[0];
   document.querySelectorAll('#tabs a').forEach((a) => a.classList.toggle('on', a.dataset.t === t));
 }
 
@@ -60,7 +60,7 @@ route(/^\/$/, async () => {
   const date = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
   const rl = readlog.get(), st = streakOf(rl.days), wk = weekCount(rl.days), nb = evaluate().length;
   let h = `<div class="hello"><p class="eyebrow">${esc(date)}</p><p class="display">${greet()}</p>
-    <div class="pills"><a class="pill" href="#/drawer">${ic('flame')} ${st ? `${st}일 연속` : '오늘 시작해요'}</a><a class="pill" href="#/drawer">${ic('cal')} 이번 주 ${wk}일</a><a class="pill gold" href="#/drawer">${ic('award')} 배지 ${nb}</a></div></div>`;
+    <div class="pills"><a class="pill" href="#/drawer?tab=rec">${ic('flame')} ${st ? `${st}일 연속` : '오늘 시작해요'}</a><a class="pill" href="#/drawer?tab=rec">${ic('cal')} 이번 주 ${wk}일</a><a class="pill gold" href="#/drawer?tab=rec">${ic('award')} 배지 ${nb}</a></div></div>`;
   const heroScene = l ? sceneFor(l.b, l.c) || (BOOKS[l.b].testament === 'O' ? 'creation' : 'galilee') : 'creation';
   h += l ? `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/${l.b}/${l.c}"><p class="eyebrow">이어 읽기</p><b>${esc(refName(l.b, l.c))}</b><span class="go">계속 읽기 ${ic('arrowR')}</span></a>`
          : `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/42/1"><p class="eyebrow">처음이신가요?</p><b>요한복음 1장부터 시작해요</b><span class="go">읽기 시작 ${ic('arrowR')}</span></a>`;
@@ -256,20 +256,104 @@ route(/^\/search$/, () => {
 });
 
 /* ---------- 내 서랍 ---------- */
-route(/^\/drawer$/, async () => {
-  setTitle('내 서랍');
-  const bm = bookmarks.all(), hl = highlights.all();
-  const hk = Object.keys(hl).map((k) => k.split(':').map(Number).concat(hl[k]));
-  const row = (b, c, v, extra = '') => `<a class="row" href="#/read/${b}/${c}/${v}"><span>${esc(refName(b, c, v))}${extra}</span><small>열기 ›</small></a>`;
+const HL_NAME = ['', '노랑', '초록', '파랑'];
+const DR = { tab: 'bm', sort: 'recent', color: 0, q: '', limit: 20, closed: new Set() };
+function ago(t) {
+  if (!t) return '';
+  const s = (Date.now() - t) / 1000;
+  if (s < 60) return '방금'; if (s < 3600) return `${Math.floor(s / 60)}분 전`; if (s < 86400) return `${Math.floor(s / 3600)}시간 전`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}일 전`;
+  const d = new Date(t); return `${d.getFullYear() !== new Date().getFullYear() ? d.getFullYear() + '. ' : ''}${d.getMonth() + 1}월 ${d.getDate()}일`;
+}
+const order = (x) => x.b * 1e6 + x.c * 1e3 + x.v;
+async function textOf(items) {   // 필요한 책만 불러와 본문을 채운다
+  const need = [...new Set(items.map((x) => x.b))];
+  const data = {}; await Promise.all(need.map(async (b) => { try { data[b] = await loadBook(b); } catch {} }));
+  items.forEach((x) => { x.text = data[x.b]?.[x.c - 1]?.[x.v - 1] || ''; });
+  return items;
+}
+route(/^\/drawer(?:\?tab=(bm|hl|rec))?$/, async (tab) => {
+  setTitle('내 서랍'); if (tab) DR.tab = tab;
+  const draw = async (keepScroll) => {
+    const y = window.scrollY;
+    const bmN = bookmarks.all().length, hlN = highlights.list().length;
+    let h = `<div class="rhead"><p class="display">내 서랍</p></div>
+      <div class="seg dtabs"><button class="${DR.tab === 'bm' ? 'on' : ''}" data-tab="bm">북마크 <span>${bmN}</span></button><button class="${DR.tab === 'hl' ? 'on' : ''}" data-tab="hl">하이라이트 <span>${hlN}</span></button><button class="${DR.tab === 'rec' ? 'on' : ''}" data-tab="rec">나의 기록</button></div>`;
+    if (DR.tab === 'rec') { view.innerHTML = h + recordHTML(); bindTabs(); return; }
+    // 목록 만들기
+    let items = DR.tab === 'bm' ? bookmarks.all().map((x) => ({ ...x })) : highlights.list();
+    const total = items.length;
+    if (DR.tab === 'hl' && DR.color) items = items.filter((x) => x.k === DR.color);
+    items.sort(DR.sort === 'bible' ? (p, q) => order(p) - order(q) : (p, q) => q.t - p.t || order(p) - order(q));
+    if (DR.q.trim()) { await textOf(items); const q = DR.q.trim().replace(/\s+/g, ''); items = items.filter((x) => (refName(x.b, x.c, x.v) + x.text).replace(/\s+/g, '').includes(q)); }
+    const shown = items.slice(0, DR.limit); await textOf(shown);
+    h += `<div class="dtools">
+        <div class="dsearch">${ic('search')}<input type="text" id="dq" placeholder="담은 말씀에서 찾기 (예: 사랑)" value="${esc(DR.q)}" enterkeyhint="search"></div>
+        <div class="chips"><button class="chip${DR.sort === 'recent' ? ' on' : ''}" data-sort="recent">최근 담은 순</button><button class="chip${DR.sort === 'bible' ? ' on' : ''}" data-sort="bible">성경 순서</button></div>
+        ${DR.tab === 'hl' ? `<div class="chips">${[0, 1, 2, 3].map((k) => `<button class="chip cf${DR.color === k ? ' on' : ''}" data-color="${k}">${k ? `<i class="dot d${k}"></i>` : ''}${k ? HL_NAME[k] : '전체'}</button>`).join('')}</div>` : ''}
+      </div>`;
+    if (!total) h += `<div class="empty">${ic(DR.tab === 'bm' ? 'mark' : 'palette')}<p>${DR.tab === 'bm' ? '아직 담은 북마크가 없어요.<br>읽다가 절을 누르고 <b>북마크</b>를 눌러 보세요.' : '아직 표시한 말씀이 없어요.<br>읽다가 절을 누르고 <b>색깔 동그라미</b>를 눌러 보세요.'}</p><a class="btn soft" href="#/books">성경 읽으러 가기</a></div>`;
+    else if (!items.length) h += `<div class="empty">${ic('search')}<p>조건에 맞는 말씀이 없어요.</p></div>`;
+    else if (DR.sort === 'bible') {
+      const groups = []; shown.forEach((x) => { const g = groups.at(-1); if (g && g.b === x.b) g.list.push(x); else groups.push({ b: x.b, list: [x] }); });
+      const cnt = {}; items.forEach((x) => (cnt[x.b] = (cnt[x.b] || 0) + 1));
+      h += groups.map((g) => { const closed = DR.closed.has(g.b); return `<div class="dgroup"><button class="dghead" data-group="${g.b}" aria-expanded="${!closed}"><span>${esc(BOOKS[g.b].name)} <span class="badge">${cnt[g.b]}</span></span>${ic(closed ? 'chevR' : 'chevD')}</button>${closed ? '' : `<div class="dlist">${g.list.map(itemHTML).join('')}</div>`}</div>`; }).join('');
+    } else h += `<div class="dlist">${shown.map(itemHTML).join('')}</div>`;
+    if (items.length > shown.length) h += `<button class="btn block ghost" id="more" style="margin-top:14px">${Math.min(20, items.length - shown.length)}개 더 보기 <small>(${shown.length} / ${items.length})</small></button>`;
+    h += `<p class="foot">이 기록은 이 기기에만 저장돼요.</p>`;
+    view.innerHTML = h; bindTabs();
+    if (keepScroll) window.scrollTo(0, y);
+    const dq = $('#dq'); let tmr;
+    dq.oninput = () => { clearTimeout(tmr); tmr = setTimeout(async () => { DR.q = dq.value; DR.limit = 20; await draw(true); const n = $('#dq'); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 350); };
+    view.querySelectorAll('[data-sort]').forEach((x) => (x.onclick = () => { DR.sort = x.dataset.sort; DR.limit = 20; draw(true); }));
+    view.querySelectorAll('[data-color]').forEach((x) => (x.onclick = () => { DR.color = +x.dataset.color; DR.limit = 20; draw(true); }));
+    view.querySelectorAll('[data-group]').forEach((x) => (x.onclick = () => { const b = +x.dataset.group; DR.closed.has(b) ? DR.closed.delete(b) : DR.closed.add(b); draw(true); }));
+    const more = $('#more'); if (more) more.onclick = () => { DR.limit += 20; draw(true); };
+    view.querySelectorAll('[data-more]').forEach((x) => (x.onclick = (e) => { e.preventDefault(); const [b, c, v] = x.dataset.more.split(':').map(Number); itemMenu(items.find((i) => i.b === b && i.c === c && i.v === v), draw); }));
+  };
+  function itemHTML(x) {
+    return `<div class="ditem${x.k ? ' hk' + x.k : ''}"><a class="dmain" href="#/read/${x.b}/${x.c}/${x.v}">
+      <div class="dref"><b>${esc(refName(x.b, x.c, x.v))}</b>${x.k ? `<span class="badge">${HL_NAME[x.k]}</span>` : ''}<small>${ago(x.t)}</small></div>
+      <p class="dtext">${esc(x.text || '')}</p></a><button class="iconbtn dmore" data-more="${x.b}:${x.c}:${x.v}" aria-label="${esc(refName(x.b, x.c, x.v))} 더보기">⋯</button></div>`;
+  }
+  function bindTabs() { view.querySelectorAll('[data-tab]').forEach((x) => (x.onclick = () => { DR.tab = x.dataset.tab; DR.limit = 20; DR.q = ''; draw(); })); }
+  await draw();
+});
+function recordHTML() {
   const rl = readlog.get(), got = new Set(evaluate());
   const badgeHTML = BADGES.map((x) => `<div class="badge-card${got.has(x.id) ? ' got' : ''}" title="${esc(x.desc)}"><span class="medal">${ic(got.has(x.id) ? x.icon : 'lock')}</span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>`).join('');
-  view.innerHTML = `<div class="rhead"><p class="display">내 서랍</p></div>
-    <div class="stats"><div><b>${Object.keys(rl.chapters).length}</b><small>읽은 장</small></div><div><b>${streakOf(rl.days)}</b><small>연속 일수</small></div><div><b>${Math.max(rl.best, streakOf(rl.days))}</b><small>최고 연속</small></div><div><b>${got.size}</b><small>배지</small></div></div>
+  return `<div class="stats"><div><b>${Object.keys(rl.chapters).length}</b><small>읽은 장</small></div><div><b>${streakOf(rl.days)}</b><small>연속 일수</small></div><div><b>${Math.max(rl.best, streakOf(rl.days))}</b><small>최고 연속</small></div><div><b>${got.size}</b><small>배지</small></div></div>
     <h2 class="sec">${ic('award')} 나의 배지 <span class="badge">${got.size} / ${BADGES.length}</span></h2><div class="badges">${badgeHTML}</div>
-    <h2 class="sec">${ic('mark')} 북마크 <span class="badge">${bm.length}</span></h2>${bm.length ? `<div class="list">${bm.map((x) => row(x.b, x.c, x.v)).join('')}</div>` : '<p class="hint">읽다가 절을 누르고 북마크를 눌러 담아 보세요.</p>'}
-    <h2 class="sec">${ic('palette')} 하이라이트 <span class="badge">${hk.length}</span></h2>${hk.length ? `<div class="list">${hk.map(([b, c, v, k]) => row(b, c, v, ` <span class="badge">${['', '노랑', '초록', '파랑'][k]}</span>`)).join('')}</div>` : '<p class="hint">절을 눌러 색깔 동그라미를 눌러 보세요.</p>'}
-    <p class="foot">이 기록은 이 기기에만 저장돼요. (다른 기기와 맞추는 기능은 다음 버전에서 제공됩니다.)</p>`;
-});
+    <p class="foot">이 기록은 이 기기에만 저장돼요.</p>`;
+}
+/** 항목 메뉴: 읽기 · 카드 · 복사 · 지우기(되돌리기 가능) */
+function itemMenu(x, redraw) {
+  if (!x) return;
+  const ref = refName(x.b, x.c, x.v), isHl = !!x.k;
+  closeSheet(); sheetEl = document.createElement('div'); sheetEl.className = 'modal'; sheetEl.setAttribute('role', 'dialog'); sheetEl.setAttribute('aria-label', ref);
+  sheetEl.innerHTML = `<div class="sheet"><div class="mh"><b>${esc(ref)}</b><button class="iconbtn" data-x aria-label="닫기">${ic('x')}</button></div>
+    <p class="dtext full">${esc(x.text || '')}</p>
+    <div class="menu"><a class="btn block" href="#/read/${x.b}/${x.c}/${x.v}">${ic('book')} 이 말씀 읽으러 가기</a>
+    <button class="btn block" id="mCard">${ic('image')} 말씀 카드 만들기</button><button class="btn block" id="mCopy">${ic('copy')} 복사하기</button>
+    <button class="btn block danger" id="mDel">${ic('x')} ${isHl ? '하이라이트 지우기' : '북마크에서 빼기'}</button></div></div>`;
+  document.body.appendChild(sheetEl); document.body.classList.add('modal-open');
+  sheetEl.onclick = (e) => { if (e.target === sheetEl || e.target.closest('[data-x]') || e.target.closest('a')) closeSheet(); };
+  $('#mCard').onclick = () => { closeSheet(); openCard(ref, x.text, sceneFor(x.b, x.c)); };
+  $('#mCopy').onclick = async () => { try { await navigator.clipboard.writeText(`${ref}\n${x.text}\n(${vName()})`); toast('복사했어요'); } catch { toast('이 환경에서는 복사할 수 없어요'); } closeSheet(); };
+  $('#mDel').onclick = () => {
+    closeSheet();
+    if (isHl) highlights.set(x.b, x.c, x.v, null); else bookmarks.remove(x.b, x.c, x.v);
+    redraw(true);
+    undoBar(`${ref} ${isHl ? '하이라이트를 지웠어요' : '북마크를 뺐어요'}`, () => { if (isHl) highlights.set(x.b, x.c, x.v, x.k, x.t); else bookmarks.restore({ b: x.b, c: x.c, v: x.v, t: x.t }); redraw(true); });
+  };
+}
+function undoBar(msg, undo) {
+  document.querySelector('.undo')?.remove();
+  const el = document.createElement('div'); el.className = 'undo'; el.setAttribute('role', 'status');
+  el.innerHTML = `<span>${esc(msg)}</span><button>되돌리기</button>`; document.body.appendChild(el);
+  const t = setTimeout(() => el.remove(), 6000);
+  el.querySelector('button').onclick = () => { clearTimeout(t); el.remove(); undo(); toast('되돌렸어요'); };
+}
 
 /* ---------- 읽기 설정 (설정 화면 + 읽기 화면 시트 공용) ---------- */
 function prefsHTML() {
@@ -360,7 +444,7 @@ useVersion(S.version).then(async (v) => { S.version = v; idx = await loadIndex()
    새 버전이 들어오면 바로 새로고침. 단, 낭독 중이거나 창(카드·설정 시트·절 메뉴)이 열려 있으면
    사용자를 방해하지 않도록 다음 화면 이동 때 새로고침한다. */
 let pendingReload = false;
-const busy = () => !!document.querySelector('.modal') || !actions.hidden || (window.speechSynthesis && speechSynthesis.speaking);
+const busy = () => !!document.querySelector('.modal, .undo') || !actions.hidden || (window.speechSynthesis && speechSynthesis.speaking);
 function reloadForUpdate() { try { sessionStorage.setItem('bible.updated', '1'); } catch {} location.reload(); }
 window.addEventListener('hashchange', () => { if (pendingReload) reloadForUpdate(); });
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
