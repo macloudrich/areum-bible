@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>아름성경 설치하기</title>
+<meta name="theme-color" content="#2f5d50">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body{padding-bottom:40px}
+.hero{text-align:center;padding:8px 0 4px}.hero img{width:96px;height:96px;border-radius:22px}
+.hero h1{font-size:1.5rem;margin:10px 0 4px}
+.step{display:flex;gap:14px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
+.step .n{flex:0 0 44px;height:44px;border-radius:50%;background:var(--pri);color:var(--pri-fg);font-weight:800;font-size:1.3rem;display:flex;align-items:center;justify-content:center}
+.step p{margin:0;font-size:1.1rem}
+.step b{color:var(--acc)}
+.ico{display:inline-block;vertical-align:middle;border:2px solid var(--fg);border-radius:8px;padding:2px 6px;margin:0 2px;font-weight:700}
+.warn{border:2px solid var(--acc);background:var(--card);border-radius:16px;padding:16px;margin:12px 0}
+.ok{border:2px solid var(--pri);background:var(--card);border-radius:16px;padding:16px;margin:12px 0;text-align:center}
+.sect[hidden]{display:none}
+.big{min-height:64px;font-size:1.2rem}
+canvas{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero"><img src="icons/icon-192.png" alt=""><h1>아름성경 설치하기</h1><p class="hint" style="margin:0">말씀을 한 아름 · 큰 글씨 · 읽어주기 · 인터넷 없이도 OK</p></div>
+
+  <div id="done" class="ok sect" hidden>
+    <p style="font-size:1.2rem;margin-top:0"><b>✅ 이미 설치되어 있어요</b></p>
+    <a class="btn pri block big" href="index.html">성경 열기</a>
+  </div>
+
+  <div id="inapp" class="warn sect" hidden>
+    <p style="margin-top:0;font-size:1.15rem"><b>⚠️ 지금 화면(카카오톡 등) 안에서는 설치가 안 돼요.</b></p>
+    <p>아래 버튼을 눌러 <b id="brName">인터넷 앱</b>에서 다시 열어 주세요.</p>
+    <a class="btn pri block big" id="openExt" href="#">다른 브라우저로 열기</a>
+    <p class="hint" id="inappTip"></p>
+  </div>
+
+  <div id="android" class="sect" hidden>
+    <button class="btn pri block big" id="installBtn" hidden>📲 지금 설치하기</button>
+    <div id="androidManual" hidden>
+      <h2>설치 방법 (안드로이드)</h2>
+      <div class="step"><div class="n">1</div><p>화면 오른쪽 위 <span class="ico">⋮</span> (점 세 개) 를 눌러요.</p></div>
+      <div class="step"><div class="n">2</div><p><b>"앱 설치"</b> 또는 <b>"홈 화면에 추가"</b> 를 눌러요.</p></div>
+      <div class="step"><div class="n">3</div><p>나오는 창에서 <b>"설치"</b> 를 누르면 끝! 홈 화면에 <b>아름성경</b> 아이콘이 생겨요.</p></div>
+    </div>
+  </div>
+
+  <div id="ios" class="sect" hidden>
+    <h2>설치 방법 (아이폰·아이패드)</h2>
+    <div class="step"><div class="n">1</div><p>화면 아래(또는 위)의 <span class="ico">⬆︎ 공유</span> 버튼(네모 위에 화살표)을 눌러요.</p></div>
+    <div class="step"><div class="n">2</div><p>메뉴를 위로 밀어서 <b>"홈 화면에 추가"</b> 를 눌러요.</p></div>
+    <div class="step"><div class="n">3</div><p>오른쪽 위 <b>"추가"</b> 를 누르면 끝! 홈 화면에 <b>아름성경</b> 아이콘이 생겨요.</p></div>
+  </div>
+
+  <div id="iosOther" class="warn sect" hidden>
+    <p style="margin-top:0;font-size:1.1rem"><b>아이폰은 "사파리" 앱에서 설치해야 해요.</b></p>
+    <p>아래 주소를 복사해서 <b>사파리</b>에 붙여넣어 열어 주세요.</p>
+    <button class="btn pri block" id="copy2">주소 복사하기</button>
+  </div>
+
+  <div id="desktop" class="sect" hidden>
+    <h2>휴대폰으로 설치하세요</h2>
+    <p>휴대폰 카메라로 아래 QR 코드를 비추면 설치 화면이 열려요.</p>
+    <div style="text-align:center"><canvas id="qr"></canvas></div>
+  </div>
+
+  <h2>도움이 필요하면</h2>
+  <div class="card"><p style="margin-top:0">설치하지 않아도 <b>지금 바로 읽을 수 있어요.</b></p><a class="btn block" href="index.html">설치 없이 바로 열기</a></div>
+  <div class="card"><p style="margin-top:0">주소를 다른 분께 보내기</p><div class="grid"><button class="btn" id="share">주소 보내기</button><button class="btn" id="copy">주소 복사하기</button></div><p class="hint" id="addr" style="word-break:break-all"></p></div>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module">
+import { env, canPromptInstall, promptInstall, openExternalUrl, chromeIntentUrl } from './js/install.js';
+import { drawQR } from './js/qr.js';
+const $ = (s) => document.querySelector(s), show = (id, on = true) => ($(id).hidden = !on);
+const url = new URL('install.html', location.href).href.split('?')[0];
+const toast = (m) => { const t = $('#toast'); t.textContent = m; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 2500); };
+$('#addr').textContent = url;
+const e = env();
+
+if (e.standalone) show('#done');
+else if (e.inapp) {
+  show('#inapp');
+  if (e.kakao || e.ios) { $('#openExt').href = openExternalUrl(url); $('#inappTip').textContent = e.ios ? '사파리가 열리면 안내에 따라 설치해 주세요.' : '열리지 않으면 화면 오른쪽 아래(또는 위) 메뉴에서 "다른 브라우저로 열기"를 눌러 주세요.'; }
+  else { $('#openExt').href = chromeIntentUrl(url); }
+  $('#brName').textContent = e.ios ? '사파리' : '크롬';
+} else if (e.ios) {
+  if (e.iosSafari) show('#ios'); else { show('#iosOther'); show('#ios'); }
+} else if (e.android) {
+  show('#android'); show('#androidManual');
+  const sync = () => { if (canPromptInstall()) show('#installBtn'); };
+  sync(); window.addEventListener('installready', sync);
+  $('#installBtn').onclick = async () => { const r = await promptInstall(); if (r === 'accepted') toast('설치됐어요! 홈 화면을 확인해 보세요.'); };
+} else {
+  show('#desktop'); try { drawQR($('#qr'), url, 300); } catch {}
+}
+const copy = async () => { try { await navigator.clipboard.writeText(url); toast('주소를 복사했어요'); } catch { toast('주소를 길게 눌러 복사해 주세요'); } };
+$('#copy').onclick = copy; $('#copy2').onclick = copy;
+$('#share').onclick = async () => { if (navigator.share) { try { await navigator.share({ title: '아름성경', text: '큰 글씨 성경 앱 설치하기', url }); } catch {} } else copy(); };
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

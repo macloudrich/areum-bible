@@ -1,0 +1,35 @@
+# 아름성경 · Areum Bible (PWA)
+
+초신자·장년층용 큰 글씨 성경 웹앱. 개역한글 전권(66권 1,189장 31,102절) 내장, 오프라인 동작, 로그인 없음.
+
+## GitHub Pages 자동 배포
+`main` 브랜치에 올리면 `.github/workflows/pages.yml` 이 테스트 후 자동 배포합니다.
+처음 한 번만: 저장소 **Settings → Pages → Source 를 "GitHub Actions"** 로 바꿉니다.
+주소: `https://<계정>.github.io/<저장소>/` · 설치 안내: 주소 뒤 `install.html` · QR 만들기: `share.html`
+
+## 올려서 쓰기 (무료 호스팅 중 택1)
+이 폴더 전체를 **HTTPS** 호스팅에 올리면 끝입니다(빌드 불필요).
+- Cloudflare Pages / Netlify: "폴더 끌어다 놓기"(Direct upload)로 배포
+- GitHub Pages: 저장소에 올리고 Pages 켜기
+설치·마이크·서비스워커는 HTTPS(또는 localhost)에서만 동작합니다.
+
+## 배포
+1. 올린 주소 뒤에 `/share.html` 을 열고 주소 입력 → QR·링크·A4 포스터 생성
+2. 사용자는 QR/링크 → `install.html`(기기별 큰 글씨 설치 안내) → 설치
+   - 안드로이드 크롬: "지금 설치하기" 한 번 누르기
+   - 아이폰: 사파리 "공유 → 홈 화면에 추가" 안내
+   - 카카오톡 안에서 연 경우: "다른 브라우저로 열기" 버튼
+
+## 배포 폴더만 따로 만들기
+`bash scripts/build_dist.sh` → `dist/` 폴더를 Netlify·Cloudflare Pages 에 끌어다 놓기.
+
+## 수정 시 주의
+- 파일을 고치면 `sw.js` 의 `VERSION` 숫자를 올려야 기존 사용자에게 반영됩니다.
+- 본문 재생성: `python3 scripts/build_pwa_data.py <bible_1961_krv.json> --commit <해시>`
+- 테스트: `node --test tests/parse.test.mjs`, `python3 tests/e2e.py`(로컬 서버 8765 필요)
+
+## 본문·저작권
+- 본문: 개역한글(1961). 저작재산권 소멸, 성명표시·동일성유지 의무 → 앱 설정에 "© 대한성서공회" 표기, 본문은 수정하지 않음.
+- 출처: GitHub bluesaurel/Korean-Bible-1961-KRV (비공식). 공개 전 공식 본문과 대조 권장. 시편 표제는 포함되지 않음.
+- 개역개정·새번역은 대한성서공회 라이선스 필요(미포함).
+- QR 생성: Kazuhiko Arase QRCode (MIT) 포함.
