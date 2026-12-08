@@ -40,10 +40,18 @@
 
 ## 수정 시 주의
 - 본문 재생성: `python3 scripts/build_pwa_data.py <bible_1961_krv.json> --commit <해시>`
-- 테스트: `node --test tests/parse.test.mjs`, `python3 tests/e2e.py`(로컬 서버 8765 필요)
+- 테스트: `node --test tests/parse.test.mjs tests/study.test.mjs`, `python3 tests/e2e.py`·`tests/drawer_e2e.py`·`tests/study_e2e.py`(로컬 서버 8765 필요)
+
+## 쉬운 해설 · 관련 구절
+- 쉬운 해설(100장): `scripts/notes/n1~n4.py`에 장별로 작성 → `python3 scripts/build_notes.py` → `data/notes.json`
+  - 형식: `(책번호, 장, 제목, 요약, [(절, 풀이), ...], 적용)` · 책번호는 0=창세기 … 65=요한계시록
+  - 빌드 시 절 번호, 그리고 큰따옴표 안 인용문이 개역한글 본문과 같은지 자동 검사(`...`로 생략 가능)
+  - 초신자용 참고 해설(AI 작성). 공개 전 목회자 검토 권장
+- 관련 구절: `python3 scripts/build_xref.py <cross_references db 폴더>` → `data/xref/<책>.json` (절마다 최대 6개, 추천 5표 이상)
 
 ## 본문·저작권
 - 본문: 개역한글(1961). 저작재산권 소멸, 성명표시·동일성유지 의무 → 앱 설정에 "© 대한성서공회" 표기, 본문은 수정하지 않음.
 - 출처: GitHub bluesaurel/Korean-Bible-1961-KRV (비공식). 공개 전 공식 본문과 대조 권장. 시편 표제는 포함되지 않음.
 - 개역개정·새번역은 대한성서공회 라이선스 필요(미포함).
 - QR 생성: Kazuhiko Arase QRCode (MIT) 포함.
+- 관련 구절: OpenBible.info 교차참조 (CC BY) — scrollmapper/bible_databases 변환본 사용. 앱 설정·관련 구절 화면에 출처 표기.

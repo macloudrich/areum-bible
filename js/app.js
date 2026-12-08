@@ -12,6 +12,7 @@ import { COURSES, courseById } from './courses.js';
 import { THEMES, drawCard, toBlob } from './card.js';
 import { APP_NAME, APP_VERSION } from './config.js';
 import * as tts from './tts.js';
+import { loadNotes, noteOf, xrefOf } from './study.js';
 import { listen, voiceSupported } from './voice.js';
 import { env, canPromptInstall, promptInstall } from './install.js';
 
@@ -119,7 +120,8 @@ route(/^\/books(?:\?t=([NO]))?$/, (t) => {
 route(/^\/books\/(\d+)$/, (id) => {
   const b = BOOKS[+id]; if (!b) return (location.hash = '#/books');
   setTitle(b.name); testament = b.testament;
-  view.innerHTML = `<div class="rhead"><p class="eyebrow"><span class="tag" style="--gc:${groupOf(b.id).color}">${ic(groupOf(b.id).icon)} ${groupOf(b.id).name}</span> ${b.testament === 'O' ? '구약' : '신약'} · ${b.chapters}장</p><p class="display">${b.name}</p></div><p class="hint">읽을 장을 눌러 주세요</p><div class="grid g5">${Array.from({ length: b.chapters }, (_, i) => `<a class="btn chap${sceneFor(b.id, i + 1) ? ' has-scene' : ''}" href="#/read/${b.id}/${i + 1}">${i + 1}</a>`).join('')}</div>`;
+  view.innerHTML = `<div class="rhead"><p class="eyebrow"><span class="tag" style="--gc:${groupOf(b.id).color}">${ic(groupOf(b.id).icon)} ${groupOf(b.id).name}</span> ${b.testament === 'O' ? '구약' : '신약'} · ${b.chapters}장</p><p class="display">${b.name}</p></div><p class="hint">읽을 장을 눌러 주세요</p><div class="grid g5">${Array.from({ length: b.chapters }, (_, i) => `<a class="btn chap${sceneFor(b.id, i + 1) ? ' has-scene' : ''}" href="#/read/${b.id}/${i + 1}" data-c="${i + 1}">${i + 1}</a>`).join('')}</div><p class="hint legend" hidden>${ic('bulb')} 표시가 있는 장은 쉬운 해설을 볼 수 있어요</p>`;
+  loadNotes().then(() => { let n = 0; view.querySelectorAll('.chap[data-c]').forEach((a) => { if (noteOf(b.id, +a.dataset.c)) { a.classList.add('has-note'); a.insertAdjacentHTML('beforeend', `<i class="nmark">${ic('bulb')}</i>`); n++; } }); const lg = view.querySelector('.legend'); if (lg && n) lg.hidden = false; });
 });
 
 /* ---------- 읽기 ---------- */
@@ -128,7 +130,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
   if (!bk || c < 1 || c > bk.chapters) return (location.hash = '#/books');
   setTitle(`${bk.name} ${c}장`, `<span class="badge">${esc(vName())}</span>`); last.save(b, c); readlog.mark(b, c); celebrate();
   view.innerHTML = '<p class="hint">불러오는 중…</p>';
-  let data; try { data = await loadBook(b); } catch { view.innerHTML = '<div class="card">본문을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>'; return; }
+  let data; try { [data] = await Promise.all([loadBook(b), loadNotes()]); } catch { view.innerHTML = '<div class="card">본문을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>'; return; }
   const texts = data[c - 1], hl = highlights.of(b, c);
   const prev = c > 1 ? `#/read/${b}/${c - 1}` : b > 0 ? `#/read/${b - 1}/${BOOKS[b - 1].chapters}` : null;
   const next = c < bk.chapters ? `#/read/${b}/${c + 1}` : b < 65 ? `#/read/${b + 1}/1` : null;
@@ -140,14 +142,17 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
     cbot = `<button class="btn pri block" id="doneBtn" style="min-height:64px;font-size:1.1rem;margin-top:18px">${progress.of(course.id).done.includes(day) ? '✓ 읽음으로 표시됨 · 코스로 돌아가기' : '✅ 오늘 읽기 완료'}</button>`;
   }
   const navh = `<div class="nav2">${prev ? `<a class="btn ghost" href="${prev}">${ic('arrowL')} 이전 장</a>` : ''}${next ? `<a class="btn pri" href="${next}">다음 장 ${ic('arrowR')}</a>` : ''}</div>`;
-  const sc = sceneFor(b, c);
+  const sc = sceneFor(b, c), note = noteOf(b, c), keyVs = new Set(note ? note.k.map((x) => x[0]) : []);
   view.innerHTML = `${sc ? `<div class="rhead rbanner" data-scene="${sc}" data-region="0,0.45,0.7,0.55" data-credit><p class="eyebrow">${esc(bk.name)} · ${esc(SCENES[sc].name)}</p><p class="display">${c}장</p></div>` : `<div class="rhead"><p class="eyebrow">${esc(bk.name)}</p><p class="display">${c}장</p></div>`}
-    <div class="toolbar"><button class="chip on" id="readAll">${ic('play')} 듣기</button><a class="chip" href="#/books/${b}">${ic('list')} 장 목록</a><button class="chip" id="typeBtn">${ic('type')} 글꼴·크기</button></div>${ctop}<div class="verses" id="vs">${texts.map((t, i) => vHtml(b, c, i + 1, t, hl[i + 1])).join('')}</div>${cbot}${course ? '' : navh}`;
+    <div class="toolbar"><button class="chip on" id="readAll">${ic('play')} 듣기</button><a class="chip" href="#/books/${b}">${ic('list')} 장 목록</a><button class="chip" id="typeBtn">${ic('type')} 글꼴·크기</button>${note ? `<button class="chip note" id="noteBtn">${ic('bulb')} 쉬운 해설</button>` : ''}</div>${ctop}<div class="verses" id="vs">${texts.map((t, i) => vHtml(b, c, i + 1, t, hl[i + 1])).join('')}</div>${cbot}${course ? '' : navh}`;
   if (ctop) { const kv = course.days[day - 1][1]; $(`#vs [data-v="${kv}"]`)?.classList.add('key'); view.querySelector('[data-kv]').onclick = (e) => { e.preventDefault(); $(`#vs [data-v="${kv}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     $('#doneBtn').onclick = () => { const was = progress.of(course.id).done.includes(day); if (!was) { const p = progress.mark(course.id, day); toast(p.done.length === course.days.length ? '🎉 코스를 모두 마쳤어요!' : `${day}일차 완료! 잘하셨어요`); } location.hash = `#/course/${course.id}`; }; }
   paintScenes(view);
   let sel = null;
   const vs = $('#vs');
+  keyVs.forEach((v) => vs.querySelector(`[data-v="${v}"]`)?.classList.add('nk'));
+  const goVerse = (v) => { const el = vs.querySelector(`[data-v="${v}"]`); if (!el) return; el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); };
+  if (note) $('#noteBtn').onclick = () => openNote(b, c, note, texts, null, goVerse);
   $('#typeBtn').onclick = () => openPrefsSheet();
   vs.onclick = (e) => { const el = e.target.closest('.v'); if (!el) return; select(+el.dataset.v); };
   function select(v) {
@@ -159,12 +164,13 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
       <div class="bar"><button class="btn" id="aBm">${ic('mark')}${bm ? '북마크 해제' : '북마크'}</button>
       <button class="btn" id="aTts">${ic('play')}여기부터 듣기</button>
       <button class="btn" id="aCard">${ic('image')}카드</button><button class="btn" id="aCp">${ic('copy')}복사</button></div>
-      <button class="btn block ghost" id="aExp" style="margin-top:8px;min-height:48px;font-size:.9rem">${ic('bulb')} 구절 해설 (준비 중)</button>`;
+      <div class="bar2"><button class="btn ghost" id="aXref">${ic('link')}관련 구절</button>${note ? `<button class="btn ghost" id="aExp">${ic('bulb')}${keyVs.has(v) ? '이 구절 해설' : '이 장 해설'}</button>` : ''}</div>`;
     actions.querySelectorAll('[data-hl]').forEach((x) => (x.onclick = () => { const k = +x.dataset.hl; highlights.set(b, c, sel, k ? k : null); const el = vs.querySelector(`[data-v="${sel}"]`); el.classList.remove('h1', 'h2', 'h3'); if (k) el.classList.add('h' + k); }));
     $('#aBm').onclick = () => { const on = bookmarks.toggle(b, c, sel); toast(on ? '북마크에 담았어요' : '북마크를 뺐어요'); refreshBm(); select(sel); };
     $('#aTts').onclick = () => readFrom(sel);
     $('#aCard').onclick = () => openCard(refName(b, c, sel), texts[sel - 1], sc);
-    $('#aExp').onclick = () => toast('구절 해설은 준비 중이에요.');
+    if (note) $('#aExp').onclick = () => openNote(b, c, note, texts, sel, goVerse);
+    $('#aXref').onclick = () => openXref(b, c, sel, texts[sel - 1]);
     $('#aCp').onclick = async () => { const t = `${refName(b, c, sel)}\n${texts[sel - 1]}\n(${vName()})`; try { await navigator.clipboard.writeText(t); toast('복사했어요'); } catch { toast('이 환경에서는 복사할 수 없어요'); } };
     $('#aClose').onclick = () => { actions.hidden = true; document.body.classList.remove('act'); sel = null; vs.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); };
   }
@@ -181,6 +187,45 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
   if (vid) { const v = +vid; if (v >= 1 && v <= texts.length) { select(v); vs.querySelector(`[data-v="${v}"]`).scrollIntoView({ block: 'center' }); } }
   window.scrollTo(0, 0); if (vid) vs.querySelector(`[data-v="${vid}"]`)?.scrollIntoView({ block: 'center' });
 });
+/* ---------- 쉬운 해설 · 관련 구절 ---------- */
+function openStudySheet(label, html) {
+  closeSheet(); sheetEl = document.createElement('div'); sheetEl.className = 'modal'; sheetEl.setAttribute('role', 'dialog'); sheetEl.setAttribute('aria-label', label);
+  sheetEl.innerHTML = `<div class="sheet study">${html}</div>`;
+  document.body.appendChild(sheetEl); document.body.classList.add('modal-open');
+  sheetEl.onclick = (e) => { if (e.target === sheetEl || e.target.closest('[data-x]') || e.target.closest('a[href]')) closeSheet(); };
+  return sheetEl;
+}
+function openNote(b, c, note, texts, focusV, goVerse) {
+  const bk = BOOKS[b];
+  const el = openStudySheet(`${bk.name} ${c}장 쉬운 해설`, `<div class="mh"><b>${ic('bulb')} 쉬운 해설</b><button class="iconbtn" data-x aria-label="닫기">${ic('x')}</button></div>
+    <p class="eyebrow">${esc(bk.name)} ${c}장</p><h3 class="ntitle">${esc(note.t)}</h3>
+    <p class="nsum">${esc(note.s)}</p>
+    <h4 class="nh">핵심 구절</h4>
+    <div class="nkeys">${note.k.map(([v, n]) => `<button class="nkey${v === focusV ? ' on' : ''}" data-go="${v}"><span class="nv">${v}절</span><span class="nt">${esc(texts[v - 1] || '')}</span><span class="nn">${esc(n)}</span></button>`).join('')}</div>
+    <div class="napply"><b>${ic('heart')} 오늘의 적용</b><p>${esc(note.a)}</p></div>
+    <p class="ndisc">참고용 해설이에요. AI(Claude)가 초신자를 위해 쉽게 정리했으며, 교회와 목회자의 가르침을 우선해 주세요.</p>
+    <button class="btn pri block" data-x>본문으로 돌아가기</button>`);
+  el.querySelectorAll('[data-go]').forEach((x) => (x.onclick = () => { closeSheet(); goVerse(+x.dataset.go); }));
+  el.querySelector('.nkey.on')?.scrollIntoView({ block: 'center' });
+}
+async function openXref(b, c, v, text) {
+  const ref = refName(b, c, v);
+  const el = openStudySheet(`${ref} 관련 구절`, `<div class="mh"><b>${ic('link')} 관련 구절</b><button class="iconbtn" data-x aria-label="닫기">${ic('x')}</button></div>
+    <p class="eyebrow">${esc(ref)}</p><p class="xsrc">${esc(text)}</p>
+    <div class="xlist"><p class="hint">찾는 중…</p></div>
+    <p class="ndisc">함께 읽으면 좋은 구절을 성경 독자들이 추천한 순서로 보여 드려요. 출처: OpenBible.info 교차참조 (CC BY)</p>`);
+  const list = el.querySelector('.xlist');
+  const refs = await xrefOf(b, c, v);
+  if (!el.isConnected) return;
+  if (refs === null) { list.innerHTML = '<p class="hint">인터넷에 연결되면 관련 구절을 불러올 수 있어요.</p>'; return; }
+  if (!refs.length) { list.innerHTML = '<p class="hint">이 구절에는 아직 연결된 관련 구절이 없어요.</p>'; return; }
+  const items = await Promise.all(refs.map(async ([rb, rc, rv, re]) => {
+    let t = ''; try { const d = await loadBook(rb); t = d[rc - 1].slice(rv - 1, re).join(' '); } catch {}
+    const name = `${refName(rb, rc, rv)}${re > rv ? `~${re}` : ''}`;
+    return `<a class="xitem" href="#/read/${rb}/${rc}/${rv}"><b>${esc(name)}</b><span>${esc(t.length > 120 ? t.slice(0, 118) + '…' : t)}</span></a>`;
+  }));
+  if (el.isConnected) list.innerHTML = items.join('');
+}
 /* ---------- 이미지 카드 ---------- */
 function openCard(ref, text, scene) {
   tts.stop(); readlog.flag('card'); celebrate();
@@ -425,6 +470,7 @@ route(/^\/settings$/, async () => {
       <div class="setrow"><b>목소리 높낮이</b><div class="chips">${[[0.8, '낮게'], [1, '보통'], [1.2, '높게']].map(([v, t]) => `<button class="chip${S.pitch === v ? ' on' : ''}" data-pitch="${v}">${t}</button>`).join('')}</div></div></div>
       <h2 class="sec">${ic('globe')} 성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="fontopt ver${v.id === currentVersion() ? ' on' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}><span><span class="nm" style="font-size:1.05rem">${esc(v.name)}</span><small>${v.available ? (v.id === currentVersion() ? '사용 중' : '사용 가능') : esc(v.note || '준비 중')}</small></span>${v.id === currentVersion() ? ic('check') : ''}</button>`).join('')}</div>
       <h2 class="sec">${ic('download')} 앱</h2><div class="list"><a class="row" href="install.html"><span class="bk"><span class="bicon" style="--gc:#2e5a4b">${ic('download')}</span>설치 방법 · 다른 분께 알리기</span><small>›</small></a><a class="row" href="share.html"><span class="bk"><span class="bicon" style="--gc:#a8793a">${ic('qr')}</span>QR 코드 · 포스터 만들기</span><small>›</small></a></div>
+      <h2 class="sec">${ic('bulb')} 해설 · 관련 구절</h2><div class="card"><p class="hint" style="margin:0;line-height:1.8">쉬운 해설(100장)은 초신자를 위해 AI(Claude)가 작성한 참고용 글이에요. 교회와 목회자의 가르침을 우선해 주세요.<br>관련 구절: <a href="https://www.openbible.info/labs/cross-references/" target="_blank" rel="noopener">OpenBible.info</a> 교차참조 (CC BY)</p></div>
       <h2 class="sec">${ic('image')} 사진 출처</h2><div class="card"><p class="hint" style="margin-top:0">장면 사진은 Unsplash의 무료 사진입니다. 작가분들께 감사드립니다.</p><p class="hint" style="margin-bottom:0;line-height:1.9">${PHOTO_LIST.map((x) => `${esc(SCENES[x.id].name)} — <a href="https://unsplash.com/@${x.user}?utm_source=areum_bible&utm_medium=referral" target="_blank" rel="noopener">${esc(x.name)}</a>`).join('<br>')}</p></div>
       <h2 class="sec">${ic('scroll')} 성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint" style="margin-bottom:0">${idx ? esc(idx.note || '') : ''}</p></div>
       <p class="foot">아름성경 · 버전 ${esc(APP_VERSION)}<br>구절 해설은 다음 단계에서 "참고용"으로 제공될 예정이에요.<br>글꼴: 프리텐다드, 마루부리, 고운바탕, 본명조(Noto Serif KR), 고운돋움 — 모두 무료 글꼴</p>`;

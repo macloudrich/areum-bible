@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
       - name: 구절 해석기·코스 테스트
-        run: node --test tests/parse.test.mjs
+        run: node --test tests/parse.test.mjs tests/study.test.mjs && python3 scripts/build_notes.py
       - name: 배포 폴더 만들기
         run: bash scripts/build_dist.sh
       - uses: actions/configure-pages@v5
