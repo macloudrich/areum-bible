@@ -1,6 +1,6 @@
 import { BOOKS, GOSPEL_IDS, refName } from './books.js';
 import { parseRef } from './parse.js';
-import { loadIndex, loadBook, verseCount } from './data.js';
+import { loadBook, loadIndex, verseCount, loadVersions, useVersion, currentVersion } from './data.js';
 import { settings, SIZES, last, highlights, bookmarks, progress } from './store.js';
 import { COURSES, courseById } from './courses.js';
 import { THEMES, drawCard, toBlob } from './card.js';
@@ -16,6 +16,7 @@ let S = settings.get(), idx = null;
 
 function applyTheme() { document.body.classList.toggle('dark', S.dark); document.documentElement.style.setProperty('--fs', SIZES[S.size] + 'px'); }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
+const vName = () => (idx ? idx.version : '');
 const setTitle = (t, extra = '') => { title.textContent = t; document.title = t + ' · 아름성경'; };
 
 /* ---------- 라우터 ---------- */
@@ -127,7 +128,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
     $('#aTts').onclick = () => readFrom(sel);
     $('#aCard').onclick = () => openCard(refName(b, c, sel), texts[sel - 1]);
     $('#aExp').onclick = () => toast('구절 해설은 준비 중이에요.');
-    $('#aCp').onclick = async () => { const t = `${refName(b, c, sel)}\n${texts[sel - 1]}\n(개역한글)`; try { await navigator.clipboard.writeText(t); toast('복사했어요'); } catch { toast('이 환경에서는 복사할 수 없어요'); } };
+    $('#aCp').onclick = async () => { const t = `${refName(b, c, sel)}\n${texts[sel - 1]}\n(${vName()})`; try { await navigator.clipboard.writeText(t); toast('복사했어요'); } catch { toast('이 환경에서는 복사할 수 없어요'); } };
     $('#aClose').onclick = () => { actions.hidden = true; document.body.classList.remove('act'); sel = null; vs.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); };
   }
   function refreshBm() { vs.querySelectorAll('.v').forEach((el) => { const has = bookmarks.has(b, c, +el.dataset.v); const m = el.querySelector('.bm'); if (has && !m) el.insertAdjacentHTML('beforeend', '<span class="bm">★</span>'); if (!has && m) m.remove(); }); }
@@ -154,7 +155,7 @@ function openCard(ref, text) {
     <p class="hint" style="margin:8px 0 0">카톡·문자로 보내거나 사진으로 저장할 수 있어요.</p></div>`;
   document.body.appendChild(m); document.body.classList.add('modal-open');
   const cv = m.querySelector('#cardCv');
-  const draw = () => drawCard(cv, { text, ref, theme, appName: APP_NAME });
+  const draw = () => drawCard(cv, { text, ref, theme, appName: APP_NAME, version: vName() });
   (document.fonts ? document.fonts.ready : Promise.resolve()).then(draw); draw();
   const close = () => { m.remove(); document.body.classList.remove('modal-open'); };
   m.onclick = (e) => { if (e.target === m || e.target.hasAttribute('data-x')) close(); };
@@ -165,7 +166,7 @@ function openCard(ref, text) {
   m.querySelector('#cShare').onclick = async () => {
     try {
       const file = new File([await toBlob(cv)], fname, { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: ref, text: `${ref} (개역한글)` }); return; }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: ref, text: `${ref} (${vName()})` }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     toast('이 기기에서는 바로 보내기가 안 돼요. 사진으로 저장할게요.'); save();
   };
@@ -215,18 +216,20 @@ route(/^\/drawer$/, async () => {
 });
 
 /* ---------- 설정 ---------- */
-route(/^\/settings$/, () => {
-  setTitle('설정');
+route(/^\/settings$/, async () => {
+  setTitle('설정'); const vers = await loadVersions();
   const draw = () => {
     view.innerHTML = `<h2>글씨 크기</h2><div class="card"><div class="sz"><button class="btn" id="sm">가-</button><b style="flex:1;text-align:center">${S.size + 1} / 5단계</b><button class="btn" id="lg">가+</button></div><div class="sample">태초에 하나님이 천지를 창조하시니라</div></div>
       <h2>화면</h2><button class="btn block" id="dk">${S.dark ? '☀️ 밝은 화면으로' : '🌙 어두운 화면으로'}</button>
       <h2>낭독 속도</h2><div class="card"><div class="sz"><button class="btn" id="rs">느리게</button><b style="flex:1;text-align:center">${S.rate.toFixed(1)}배</b><button class="btn" id="rf">빠르게</button></div></div>
       <h2>앱 설치</h2><a class="btn block" href="install.html">설치 방법 / 다른 사람에게 공유</a>
+      <h2>성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="btn block ver${v.id === currentVersion() ? ' pri' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}>${v.id === currentVersion() ? '✓ ' : ''}${esc(v.name)}${v.available ? '' : ` <small>(${esc(v.note || '준비 중')})</small>`}</button>`).join('')}</div>
       <h2>성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint">${idx ? esc(idx.note) : ''}</p></div>
       <h2>구절 해설</h2><p class="hint">구절별 해설은 다음 단계에서 제공될 예정이에요. 제공될 때는 "참고용"으로 표시됩니다.</p>`;
     const save = () => { settings.save(S); applyTheme(); draw(); };
     $('#sm').onclick = () => { S.size = Math.max(0, S.size - 1); save(); }; $('#lg').onclick = () => { S.size = Math.min(SIZES.length - 1, S.size + 1); save(); };
     $('#dk').onclick = () => { S.dark = !S.dark; save(); };
+    view.querySelectorAll('[data-ver]:not([disabled])').forEach((x) => (x.onclick = async () => { try { S.version = await useVersion(x.dataset.ver); idx = await loadIndex(); settings.save(S); toast(`${idx.version}(으)로 바꿨어요`); } catch { toast('번역본을 불러오지 못했어요'); } draw(); }));
     $('#rs').onclick = () => { S.rate = Math.max(0.5, +(S.rate - 0.1).toFixed(1)); save(); }; $('#rf').onclick = () => { S.rate = Math.min(1.5, +(S.rate + 0.1).toFixed(1)); save(); };
   };
   draw();
@@ -235,5 +238,5 @@ route(/^\/settings$/, () => {
 /* ---------- 시작 ---------- */
 applyTheme();
 window.addEventListener('hashchange', render);
-loadIndex().then((i) => { idx = i; }).catch(() => {}).finally(render);
+useVersion(S.version).then(async (v) => { S.version = v; idx = await loadIndex(); }).catch(() => {}).finally(render);
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});

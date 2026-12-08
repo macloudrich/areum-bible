@@ -23,6 +23,14 @@
 ## 배포 폴더만 따로 만들기
 `bash scripts/build_dist.sh` → `dist/` 폴더를 Netlify·Cloudflare Pages 에 끌어다 놓기.
 
+## 번역본 추가 (예: 개역개정, 대한성서공회 허락 후에만)
+1. 대한성서공회와 사용 계약 → 본문 파일 받기
+2. 저장소를 **비공개**로 전환(또는 본문을 별도 비공개 저장소에 보관). `data/nkrv/` 는 `.gitignore` 로 막혀 있음
+3. `python3 scripts/build_version.py 받은파일.txt --id nkrv --name 개역개정 --attribution "성경전서 개역개정판 © 대한성서공회 …"`
+   - 장·절 구성이 개역한글과 다르면 목록을 보여 주고 멈춤. 본문은 수정하지 않음
+4. `sw.js` 의 `VERSION` 숫자 올리기 → 설정 화면 "성경 번역본"에서 선택 가능
+5. 비공개 저장소는 무료 GitHub Pages 불가 → Cloudflare Pages 로 연결하거나 GitHub Pro
+
 ## 수정 시 주의
 - 파일을 고치면 `sw.js` 의 `VERSION` 숫자를 올려야 기존 사용자에게 반영됩니다.
 - 본문 재생성: `python3 scripts/build_pwa_data.py <bible_1961_krv.json> --commit <해시>`

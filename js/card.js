@@ -24,7 +24,7 @@ export function wrap(ctx, text, maxW) {
   return lines;
 }
 
-export function drawCard(canvas, { text, ref, theme, appName, version = '개역한글' }) {
+export function drawCard(canvas, { text, ref, theme, appName, version = "" }) {
   const S = 1080, P = 110; canvas.width = canvas.height = S;
   const g = canvas.getContext('2d'), th = THEMES.find((t) => t.id === theme) || THEMES[0];
   const grad = g.createLinearGradient(0, 0, S, S); grad.addColorStop(0, th.bg[0]); grad.addColorStop(1, th.bg[1]);

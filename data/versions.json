@@ -1,0 +1,7 @@
+{
+  "default": "krv",
+  "versions": [
+    { "id": "krv", "name": "개역한글", "available": true },
+    { "id": "nkrv", "name": "개역개정", "available": false, "note": "대한성서공회 사용 허락 후 제공 예정" }
+  ]
+}

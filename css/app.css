@@ -10,6 +10,8 @@ main{padding:16px;max-width:760px;margin:0 auto;outline:0}
 h2{font-size:1.2rem;margin:20px 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:52px;padding:10px 18px;border-radius:14px;border:2px solid var(--pri);background:var(--card);color:var(--pri);font-size:1rem;font-weight:700;text-decoration:none;cursor:pointer;font-family:inherit}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn small{font-weight:400;font-size:.75rem}
 .btn.pri{background:var(--pri);color:var(--pri-fg)}
 .btn.block{display:flex;width:100%}
 .grid{display:grid;gap:10px}
