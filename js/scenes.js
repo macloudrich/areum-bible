@@ -1,3 +1,4 @@
+import { hasPhoto, photoURL, photoCredit } from './photos.js';
 // 유명한 성경 장면 일러스트 (직접 그린 SVG · 저작권 문제 없음 · 오프라인 동작)
 // 인물 얼굴 대신 상징과 풍경으로 표현한다. 모든 그림은 400×250 기준, 화면에 맞게 잘라서(cover) 쓴다.
 
@@ -165,11 +166,11 @@ export const sceneDataURL = (id) => 'data:image/svg+xml;charset=utf-8,' + encode
 /* ---------- 글자색 자동: 그림의 실제 밝기를 재서 정한다 ---------- */
 const toneCache = new Map();
 /** region: 글자가 놓이는 부분 [x, y, w, h] (0~1 비율). 'dark' = 어두운 배경(흰 글자), 'light' = 밝은 배경(진한 글자) */
-export function measureTone(id, region = [0, 0.4, 1, 0.6]) {
-  const key = id + region.join(',');
+export function measureTone(id, region = [0, 0.4, 1, 0.6], src = null) {
+  const key = (src ? 'p:' : '') + id + region.join(',');
   if (toneCache.has(key)) return Promise.resolve(toneCache.get(key));
   return new Promise((res) => {
-    const img = new Image();
+    const img = new Image(); if (src) img.crossOrigin = 'anonymous';
     img.onload = () => {
       try {
         const W = 80, H = 50, c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -186,7 +187,7 @@ export function measureTone(id, region = [0, 0.4, 1, 0.6]) {
       } catch { res(SCENES[id].tone); }
     };
     img.onerror = () => res(SCENES[id].tone);
-    img.src = sceneDataURL(id);
+    img.src = src || sceneDataURL(id);
   });
 }
 /** 화면 안의 [data-scene] 요소에 그림을 넣고 글자색을 맞춘다 */
@@ -197,6 +198,15 @@ export function paintScenes(root = document) {
     el.classList.add('scene-host', SCENES[id].tone === 'dark' ? 'on-dark' : 'on-light');
     el.insertAdjacentHTML('afterbegin', sceneSVG(id));
     const region = (el.dataset.region || '0,0.4,1,0.6').split(',').map(Number);
-    measureTone(id, region).then((t) => { el.classList.toggle('on-dark', t === 'dark'); el.classList.toggle('on-light', t !== 'dark'); el.dataset.tone = t; });
+    const apply = (t) => { el.classList.toggle('on-dark', t === 'dark'); el.classList.toggle('on-light', t !== 'dark'); el.dataset.tone = t; };
+    measureTone(id, region).then((t) => { if (!el.dataset.photo) apply(t); });
+    if (hasPhoto(id) && el.dataset.photo !== 'off') {   // 실제 사진: 불러오면 그림 위에 덮고 밝기를 다시 잰다
+      const w = el.classList.contains('gospel') ? 400 : 1200, src = photoURL(id, w);
+      const img = new Image(); img.className = 'scene-photo'; img.alt = ''; img.crossOrigin = 'anonymous'; img.decoding = 'async';
+      img.onload = () => { el.insertBefore(img, el.children[1] || null); el.dataset.photo = '1'; el.classList.add('has-photo'); measureTone(id, region, src).then(apply);
+        if (el.dataset.credit !== undefined && !el.querySelector('.credit')) el.insertAdjacentHTML('beforeend', `<small class="credit">${photoCredit(id)}</small>`); };
+      img.onerror = () => {};   // 인터넷이 없으면 그림 그대로
+      img.src = src;
+    }
   });
 }

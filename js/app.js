@@ -7,6 +7,7 @@ import { FONTS, stackOf, ensureFont, ensureAllFonts } from './fonts.js';
 import { ic } from './icons.js';
 import { todayRef } from './votd.js';
 import { SCENES, sceneFor, sceneSVG, sceneDataURL, paintScenes, measureTone } from './scenes.js';
+import { hasPhoto, photoURL, PHOTO_LIST } from './photos.js';
 import { COURSES, courseById } from './courses.js';
 import { THEMES, drawCard, toBlob } from './card.js';
 import { APP_NAME, APP_VERSION } from './config.js';
@@ -61,7 +62,7 @@ route(/^\/$/, async () => {
   h += l ? `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/${l.b}/${l.c}"><p class="eyebrow">이어 읽기</p><b>${esc(refName(l.b, l.c))}</b><span class="go">계속 읽기 ${ic('arrowR')}</span></a>`
          : `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/42/1"><p class="eyebrow">처음이신가요?</p><b>요한복음 1장부터 시작해요</b><span class="go">읽기 시작 ${ic('arrowR')}</span></a>`;
   const [vb, vc, vv] = todayRef(now);
-  h += `<div class="card votd" id="votd" data-scene="${sceneFor(vb, vc) || 'love'}" data-region="0,0.15,1,0.85"><p class="eyebrow">오늘의 말씀</p><blockquote>…</blockquote><div class="ref"></div></div>`;
+  h += `<div class="card votd" id="votd" data-scene="${sceneFor(vb, vc) || 'love'}" data-region="0,0.15,1,0.85" data-credit><p class="eyebrow">오늘의 말씀</p><blockquote>…</blockquote><div class="ref"></div></div>`;
   h += `<a class="searchbar" href="#/search">${ic('search')} 구절 찾기 · "요한복음 3장 16절"</a>`;
   h += `<h2 class="sec">${ic('heart')} 복음서 바로가기</h2><div class="tiles">` + GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${BOOKS[id].chapters}장</small></a>`).join('') + `</div>`;
   h += `<h2 class="sec">${ic('route')} 처음 읽기 코스</h2>` + COURSES.map(courseCard).join('');
@@ -135,7 +136,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
   }
   const navh = `<div class="nav2">${prev ? `<a class="btn ghost" href="${prev}">${ic('arrowL')} 이전 장</a>` : ''}${next ? `<a class="btn pri" href="${next}">다음 장 ${ic('arrowR')}</a>` : ''}</div>`;
   const sc = sceneFor(b, c);
-  view.innerHTML = `${sc ? `<div class="rhead rbanner" data-scene="${sc}" data-region="0,0.45,0.7,0.55"><p class="eyebrow">${esc(bk.name)} · ${esc(SCENES[sc].name)}</p><p class="display">${c}장</p></div>` : `<div class="rhead"><p class="eyebrow">${esc(bk.name)}</p><p class="display">${c}장</p></div>`}
+  view.innerHTML = `${sc ? `<div class="rhead rbanner" data-scene="${sc}" data-region="0,0.45,0.7,0.55" data-credit><p class="eyebrow">${esc(bk.name)} · ${esc(SCENES[sc].name)}</p><p class="display">${c}장</p></div>` : `<div class="rhead"><p class="eyebrow">${esc(bk.name)}</p><p class="display">${c}장</p></div>`}
     <div class="toolbar"><button class="chip on" id="readAll">${ic('play')} 듣기</button><a class="chip" href="#/books/${b}">${ic('list')} 장 목록</a><button class="chip" id="typeBtn">${ic('type')} 글꼴·크기</button></div>${ctop}<div class="verses" id="vs">${texts.map((t, i) => vHtml(b, c, i + 1, t, hl[i + 1])).join('')}</div>${cbot}${course ? '' : navh}`;
   if (ctop) { const kv = course.days[day - 1][1]; $(`#vs [data-v="${kv}"]`)?.classList.add('key'); view.querySelector('[data-kv]').onclick = (e) => { e.preventDefault(); $(`#vs [data-v="${kv}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     $('#doneBtn').onclick = () => { const was = progress.of(course.id).done.includes(day); if (!was) { const p = progress.mark(course.id, day); toast(p.done.length === course.days.length ? '🎉 코스를 모두 마쳤어요!' : `${day}일차 완료! 잘하셨어요`); } location.hash = `#/course/${course.id}`; }; }
@@ -191,7 +192,13 @@ function openCard(ref, text, scene) {
   const cv = m.querySelector('#cardCv');
   const font = stackOf(S.font);
   const draw = () => drawCard(cv, { text, ref, theme, appName: APP_NAME, version: vName(), font, image: theme === 'scene' ? img : null, tone });
-  if (scene) { const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = sceneDataURL(scene); measureTone(scene, [0.1, 0.15, 0.8, 0.7]).then((t) => { tone = t; draw(); }); }
+  if (scene) {
+    const svg = new Image(); svg.onload = () => { if (!img || img === svg) { img = svg; draw(); } }; svg.src = sceneDataURL(scene); img = null;
+    measureTone(scene, [0.1, 0.15, 0.8, 0.7]).then((t) => { if (!photoOk) { tone = t; draw(); } });
+    let photoOk = false;
+    if (hasPhoto(scene)) { const src = photoURL(scene, 1400), ph = new Image(); ph.crossOrigin = 'anonymous';
+      ph.onload = () => { photoOk = true; img = ph; measureTone(scene, [0.1, 0.15, 0.8, 0.7], src).then((t) => { tone = t; draw(); }); draw(); }; ph.src = src; }
+  }
   draw(); if (document.fonts) document.fonts.load(`500 60px ${font}`, text.slice(0, 20)).then(draw, () => {});
   const close = () => { m.remove(); document.body.classList.remove('modal-open'); };
   m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) close(); };
@@ -323,6 +330,7 @@ route(/^\/settings$/, async () => {
       <div class="setrow"><b>목소리 높낮이</b><div class="chips">${[[0.8, '낮게'], [1, '보통'], [1.2, '높게']].map(([v, t]) => `<button class="chip${S.pitch === v ? ' on' : ''}" data-pitch="${v}">${t}</button>`).join('')}</div></div></div>
       <h2 class="sec">${ic('globe')} 성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="fontopt ver${v.id === currentVersion() ? ' on' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}><span><span class="nm" style="font-size:1.05rem">${esc(v.name)}</span><small>${v.available ? (v.id === currentVersion() ? '사용 중' : '사용 가능') : esc(v.note || '준비 중')}</small></span>${v.id === currentVersion() ? ic('check') : ''}</button>`).join('')}</div>
       <h2 class="sec">${ic('download')} 앱</h2><div class="list"><a class="row" href="install.html"><span class="bk"><span class="bicon" style="--gc:#2e5a4b">${ic('download')}</span>설치 방법 · 다른 분께 알리기</span><small>›</small></a><a class="row" href="share.html"><span class="bk"><span class="bicon" style="--gc:#a8793a">${ic('qr')}</span>QR 코드 · 포스터 만들기</span><small>›</small></a></div>
+      <h2 class="sec">${ic('image')} 사진 출처</h2><div class="card"><p class="hint" style="margin-top:0">장면 사진은 Unsplash의 무료 사진입니다. 작가분들께 감사드립니다.</p><p class="hint" style="margin-bottom:0;line-height:1.9">${PHOTO_LIST.map((x) => `${esc(SCENES[x.id].name)} — <a href="https://unsplash.com/@${x.user}?utm_source=areum_bible&utm_medium=referral" target="_blank" rel="noopener">${esc(x.name)}</a>`).join('<br>')}</p></div>
       <h2 class="sec">${ic('scroll')} 성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint" style="margin-bottom:0">${idx ? esc(idx.note || '') : ''}</p></div>
       <p class="foot">아름성경 · 버전 ${esc(APP_VERSION)}<br>구절 해설은 다음 단계에서 "참고용"으로 제공될 예정이에요.<br>글꼴: 프리텐다드, 마루부리, 고운바탕, 본명조(Noto Serif KR), 고운돋움 — 모두 무료 글꼴</p>`;
     window.scrollTo(0, y);
