@@ -44,3 +44,19 @@ export const progress = {
   reset(id) { const all = get('course', {}); delete all[id]; set('course', all); },
   nextDay: (id, total) => { const d = progress.of(id).done; for (let i = 1; i <= total; i++) if (!d.includes(i)) return i; return null; },
 };
+
+// 읽기 기록: 날짜별 + 읽은 장 (배지·연속 읽기 계산용, 기기에만 저장)
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const readlog = {
+  get: () => ({ days: [], chapters: {}, best: 0, flags: {}, earned: [], ...get('readlog', {}) }),
+  mark(b, c) { const r = readlog.get(); const k = dayKey(); if (!r.days.includes(k)) r.days.push(k); r.days = r.days.slice(-400); r.chapters[`${b}:${c}`] = 1; r.best = Math.max(r.best, streakOf(r.days)); set('readlog', r); return r; },
+  flag(name) { const r = readlog.get(); r.flags[name] = 1; set('readlog', r); },
+  setEarned(list) { const r = readlog.get(); r.earned = list; set('readlog', r); },
+};
+export function streakOf(days) {
+  const s = new Set(days); let n = 0; const d = new Date();
+  if (!s.has(dayKey(d))) d.setDate(d.getDate() - 1);   // 오늘 아직 안 읽었으면 어제까지 이어진 기록
+  while (s.has(dayKey(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+export function weekCount(days) { const s = new Set(days); let n = 0; const d = new Date(); for (let i = 0; i < 7; i++) { if (s.has(dayKey(d))) n++; d.setDate(d.getDate() - 1); } return n; }

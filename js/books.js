@@ -24,3 +24,11 @@ export const GOSPEL_IDS = [39, 40, 41, 42];
 export function refName(book, ch, vs) {
   return `${BOOKS[book].name} ${ch}장${vs ? ` ${vs}절` : ''}`;
 }
+
+/** 책 분류(배지·아이콘용) */
+const GROUPS = [
+  [0, 4, '율법서', 'scroll', '#8a5a2b'], [5, 16, '역사서', 'crown', '#7a5a8c'], [17, 21, '시가서', 'harp', '#3f7a6b'],
+  [22, 26, '대선지서', 'voice', '#a1503a'], [27, 38, '소선지서', 'feather', '#9a6b2f'], [39, 42, '복음서', 'heart', '#2e5a4b'],
+  [43, 43, '역사서', 'route', '#7a5a8c'], [44, 56, '바울 서신', 'mail', '#3c5d8c'], [57, 64, '일반 서신', 'mail', '#5a6f86'], [65, 65, '예언서', 'sparkle', '#a8793a'],
+];
+export function groupOf(id) { const g = GROUPS.find(([a, b]) => id >= a && id <= b); return { name: g[2], icon: g[3], color: g[4] }; }

@@ -1,7 +1,8 @@
-import { BOOKS, GOSPEL_IDS, refName } from './books.js';
+import { BOOKS, GOSPEL_IDS, refName, groupOf } from './books.js';
+import { BADGES, evaluate, checkNew } from './badges.js';
 import { parseRef } from './parse.js';
 import { loadBook, loadIndex, verseCount, loadVersions, useVersion, currentVersion } from './data.js';
-import { settings, SIZES, LINE, UI, last, highlights, bookmarks, progress } from './store.js';
+import { settings, SIZES, LINE, UI, last, highlights, bookmarks, progress, readlog, streakOf, weekCount } from './store.js';
 import { FONTS, stackOf, ensureFont, ensureAllFonts } from './fonts.js';
 import { ic } from './icons.js';
 import { todayRef } from './votd.js';
@@ -25,6 +26,7 @@ function applyTheme() {
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#f6f2ea';
 }
 function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2800); }
+function celebrate() { const n = checkNew(); if (n.length) setTimeout(() => toast(`배지를 받았어요 · ${n.map((b) => b.name).join(', ')}`), 700); }
 const vName = () => (idx ? idx.version : '');
 const setTitle = (t, extra = '') => { title.textContent = t; document.title = t + ' · 아름성경'; $('#hdr').innerHTML = extra; };
 
@@ -34,6 +36,7 @@ const route = (re, fn) => routes.push([re, fn]);
 async function render() {
   tts.stop(); actions.hidden = true; document.body.classList.remove('act', 'home'); closeSheet();
   const h = location.hash.replace(/^#/, '') || '/';
+  view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
   for (const [re, fn] of routes) { const m = h.match(re); if (m) { if (!h.startsWith('/read')) window.scrollTo(0, 0); await fn(...m.slice(1)); mark(h); document.body.classList.toggle('bt', !!view.querySelector('.rhead,.hello')); onScroll(); view.focus({ preventScroll: true }); return; } }
   location.hash = '#/';
 }
@@ -51,15 +54,17 @@ route(/^\/$/, async () => {
   setTitle('아름성경'); document.body.classList.add('home');
   const l = last.get(), e = env(), now = new Date();
   const date = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
-  let h = `<div class="hello"><p class="eyebrow">${esc(date)}</p><p class="display">${greet()}</p></div>`;
+  const rl = readlog.get(), st = streakOf(rl.days), wk = weekCount(rl.days), nb = evaluate().length;
+  let h = `<div class="hello"><p class="eyebrow">${esc(date)}</p><p class="display">${greet()}</p>
+    <div class="pills"><a class="pill" href="#/drawer">${ic('flame')} ${st ? `${st}일 연속` : '오늘 시작해요'}</a><a class="pill" href="#/drawer">${ic('cal')} 이번 주 ${wk}일</a><a class="pill gold" href="#/drawer">${ic('award')} 배지 ${nb}</a></div></div>`;
   const heroScene = l ? sceneFor(l.b, l.c) || (BOOKS[l.b].testament === 'O' ? 'creation' : 'galilee') : 'creation';
   h += l ? `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/${l.b}/${l.c}"><p class="eyebrow">이어 읽기</p><b>${esc(refName(l.b, l.c))}</b><span class="go">계속 읽기 ${ic('arrowR')}</span></a>`
          : `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/42/1"><p class="eyebrow">처음이신가요?</p><b>요한복음 1장부터 시작해요</b><span class="go">읽기 시작 ${ic('arrowR')}</span></a>`;
   const [vb, vc, vv] = todayRef(now);
   h += `<div class="card votd" id="votd" data-scene="${sceneFor(vb, vc) || 'love'}" data-region="0,0.15,1,0.85"><p class="eyebrow">오늘의 말씀</p><blockquote>…</blockquote><div class="ref"></div></div>`;
   h += `<a class="searchbar" href="#/search">${ic('search')} 구절 찾기 · "요한복음 3장 16절"</a>`;
-  h += `<h2>복음서 바로가기</h2><div class="tiles">` + GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${BOOKS[id].chapters}장</small></a>`).join('') + `</div>`;
-  h += `<h2>처음 읽기 코스</h2>` + COURSES.map(courseCard).join('');
+  h += `<h2 class="sec">${ic('heart')} 복음서 바로가기</h2><div class="tiles">` + GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${BOOKS[id].chapters}장</small></a>`).join('') + `</div>`;
+  h += `<h2 class="sec">${ic('route')} 처음 읽기 코스</h2>` + COURSES.map(courseCard).join('');
   if (!e.standalone) h += `<div class="card banner"><div style="flex:1"><b>앱처럼 설치하기</b><p class="hint">홈 화면 아이콘 · 인터넷 없이도 읽기</p></div><a class="btn soft" href="install.html">${ic('download')} 설치</a></div>`;
   h += `<p class="foot">${idx ? esc(idx.attribution) : ''}</p>`;
   view.innerHTML = h; paintScenes(view);
@@ -99,7 +104,7 @@ route(/^\/books$/, () => {
   const list = (t) => BOOKS.filter((b) => b.testament === t);
   const draw = () => {
     const gos = testament === 'N' ? `<h2>복음서</h2><div class="tiles">${GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span></a>`).join('')}</div><h2>신약 27권</h2>` : '<h2>구약 39권</h2>';
-    view.innerHTML = `<div class="seg"><button class="${testament === 'N' ? 'on' : ''}" data-t="N">신약</button><button class="${testament === 'O' ? 'on' : ''}" data-t="O">구약</button></div>${gos}<div class="list">${list(testament).map((b) => `<a class="row" href="#/books/${b.id}">${b.name}<small>${b.chapters}장</small></a>`).join('')}</div>`;
+    view.innerHTML = `<div class="seg"><button class="${testament === 'N' ? 'on' : ''}" data-t="N">신약</button><button class="${testament === 'O' ? 'on' : ''}" data-t="O">구약</button></div>${gos}<div class="list">${list(testament).map((b) => { const g = groupOf(b.id); return `<a class="row" href="#/books/${b.id}"><span class="bk"><span class="bicon" style="--gc:${g.color}">${ic(g.icon)}</span><span>${b.name}<small class="gtag">${g.name}</small></span></span><small>${b.chapters}장</small></a>`; }).join('')}</div>`;
     paintScenes(view);
     view.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => { testament = x.dataset.t; draw(); }));
   };
@@ -108,14 +113,14 @@ route(/^\/books$/, () => {
 route(/^\/books\/(\d+)$/, (id) => {
   const b = BOOKS[+id]; if (!b) return (location.hash = '#/books');
   setTitle(b.name); testament = b.testament;
-  view.innerHTML = `<div class="rhead"><p class="eyebrow">${b.testament === 'O' ? '구약' : '신약'} · ${b.chapters}장</p><p class="display">${b.name}</p></div><p class="hint">읽을 장을 눌러 주세요</p><div class="grid g5">${Array.from({ length: b.chapters }, (_, i) => `<a class="btn chap${sceneFor(b.id, i + 1) ? ' has-scene' : ''}" href="#/read/${b.id}/${i + 1}">${i + 1}</a>`).join('')}</div>`;
+  view.innerHTML = `<div class="rhead"><p class="eyebrow"><span class="tag" style="--gc:${groupOf(b.id).color}">${ic(groupOf(b.id).icon)} ${groupOf(b.id).name}</span> ${b.testament === 'O' ? '구약' : '신약'} · ${b.chapters}장</p><p class="display">${b.name}</p></div><p class="hint">읽을 장을 눌러 주세요</p><div class="grid g5">${Array.from({ length: b.chapters }, (_, i) => `<a class="btn chap${sceneFor(b.id, i + 1) ? ' has-scene' : ''}" href="#/read/${b.id}/${i + 1}">${i + 1}</a>`).join('')}</div>`;
 });
 
 /* ---------- 읽기 ---------- */
 route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid, vid, crs, cday) => {
   const b = +bid, c = +cid, bk = BOOKS[b];
   if (!bk || c < 1 || c > bk.chapters) return (location.hash = '#/books');
-  setTitle(`${bk.name} ${c}장`, `<span class="badge">${esc(vName())}</span>`); last.save(b, c);
+  setTitle(`${bk.name} ${c}장`, `<span class="badge">${esc(vName())}</span>`); last.save(b, c); readlog.mark(b, c); celebrate();
   view.innerHTML = '<p class="hint">불러오는 중…</p>';
   let data; try { data = await loadBook(b); } catch { view.innerHTML = '<div class="card">본문을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요.</div>'; return; }
   const texts = data[c - 1], hl = highlights.of(b, c);
@@ -160,6 +165,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
   function refreshBm() { vs.querySelectorAll('.v').forEach((el) => { const has = bookmarks.has(b, c, +el.dataset.v); const m = el.querySelector('.bm'); if (has && !m) el.insertAdjacentHTML('beforeend', `<span class="bm">${ic('mark')}</span>`); if (!has && m) m.remove(); }); }
   function readFrom(start) {
     if (!tts.ttsSupported()) return toast('이 기기에서는 낭독을 지원하지 않아요.');
+    readlog.flag('listen'); celebrate();
     const items = texts.map((t, i) => ({ v: i + 1, text: `${i + 1}절. ${t}` })).filter((x) => x.v >= start);
     const btn = $('#readAll'); btn.innerHTML = `${ic('stop')} 멈추기`; btn.dataset.on = '1';
     tts.speak(items, { rate: S.rate, pitch: S.pitch, voice: S.voice }, (it) => { vs.querySelectorAll('.speaking').forEach((x) => x.classList.remove('speaking')); const el = vs.querySelector(`[data-v="${it.v}"]`); el.classList.add('speaking'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
@@ -171,7 +177,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
 });
 /* ---------- 이미지 카드 ---------- */
 function openCard(ref, text, scene) {
-  tts.stop();
+  tts.stop(); readlog.flag('card'); celebrate();
   const themes = scene ? [{ id: 'scene', name: '그림', scene }, ...THEMES] : THEMES;
   let theme = scene ? 'scene' : S.cardTheme && S.cardTheme !== 'scene' ? S.cardTheme : 'dawn';
   let img = null, tone = scene ? SCENES[scene].tone : 'light';
@@ -202,7 +208,7 @@ function openCard(ref, text, scene) {
     toast('이 기기에서는 바로 보내기가 안 돼요. 사진으로 저장할게요.'); save();
   };
 }
-function vHtml(b, c, v, t, h) { return `<div class="v${h ? ' h' + h : ''}" data-v="${v}"><sup>${v}</sup>${esc(t)}${bookmarks.has(b, c, v) ? `<span class="bm">${ic('mark')}</span>` : ''}</div>`; }
+function vHtml(b, c, v, t, h) { return `<div class="v${h ? ' h' + h : ''}" data-v="${v}"><sup>${v}</sup><span class="t">${esc(t)}</span>${bookmarks.has(b, c, v) ? `<span class="bm">${ic('mark')}</span>` : ''}</div>`; }
 
 /* ---------- 구절 찾기 (글자/음성) ---------- */
 route(/^\/search$/, () => {
@@ -243,18 +249,23 @@ route(/^\/drawer$/, async () => {
   const bm = bookmarks.all(), hl = highlights.all();
   const hk = Object.keys(hl).map((k) => k.split(':').map(Number).concat(hl[k]));
   const row = (b, c, v, extra = '') => `<a class="row" href="#/read/${b}/${c}/${v}"><span>${esc(refName(b, c, v))}${extra}</span><small>열기 ›</small></a>`;
-  view.innerHTML = `<div class="rhead"><p class="display">내 서랍</p></div><h2>북마크 <span class="badge">${bm.length}</span></h2>${bm.length ? `<div class="list">${bm.map((x) => row(x.b, x.c, x.v)).join('')}</div>` : '<p class="hint">읽다가 절을 누르고 북마크를 눌러 담아 보세요.</p>'}
-    <h2>하이라이트 <span class="badge">${hk.length}</span></h2>${hk.length ? `<div class="list">${hk.map(([b, c, v, k]) => row(b, c, v, ` <span class="badge">${['', '노랑', '초록', '파랑'][k]}</span>`)).join('')}</div>` : '<p class="hint">절을 눌러 색깔 동그라미를 눌러 보세요.</p>'}
+  const rl = readlog.get(), got = new Set(evaluate());
+  const badgeHTML = BADGES.map((x) => `<div class="badge-card${got.has(x.id) ? ' got' : ''}" title="${esc(x.desc)}"><span class="medal">${ic(got.has(x.id) ? x.icon : 'lock')}</span><b>${esc(x.name)}</b><small>${esc(x.desc)}</small></div>`).join('');
+  view.innerHTML = `<div class="rhead"><p class="display">내 서랍</p></div>
+    <div class="stats"><div><b>${Object.keys(rl.chapters).length}</b><small>읽은 장</small></div><div><b>${streakOf(rl.days)}</b><small>연속 일수</small></div><div><b>${Math.max(rl.best, streakOf(rl.days))}</b><small>최고 연속</small></div><div><b>${got.size}</b><small>배지</small></div></div>
+    <h2 class="sec">${ic('award')} 나의 배지 <span class="badge">${got.size} / ${BADGES.length}</span></h2><div class="badges">${badgeHTML}</div>
+    <h2 class="sec">${ic('mark')} 북마크 <span class="badge">${bm.length}</span></h2>${bm.length ? `<div class="list">${bm.map((x) => row(x.b, x.c, x.v)).join('')}</div>` : '<p class="hint">읽다가 절을 누르고 북마크를 눌러 담아 보세요.</p>'}
+    <h2 class="sec">${ic('palette')} 하이라이트 <span class="badge">${hk.length}</span></h2>${hk.length ? `<div class="list">${hk.map(([b, c, v, k]) => row(b, c, v, ` <span class="badge">${['', '노랑', '초록', '파랑'][k]}</span>`)).join('')}</div>` : '<p class="hint">절을 눌러 색깔 동그라미를 눌러 보세요.</p>'}
     <p class="foot">이 기록은 이 기기에만 저장돼요. (다른 기기와 맞추는 기능은 다음 버전에서 제공됩니다.)</p>`;
 });
 
 /* ---------- 읽기 설정 (설정 화면 + 읽기 화면 시트 공용) ---------- */
 function prefsHTML() {
   return `<div class="preview" id="pv"><sup>1</sup>여호와는 나의 목자시니 내가 부족함이 없으리로다</div>
-    <h2>글꼴</h2><div class="fontlist">${FONTS.map((f) => `<button class="fontopt${f.id === S.font ? ' on' : ''}" data-font="${f.id}"><span><span class="nm" style="font-family:${esc(stackOf(f.id))}">${esc(f.name)} 가나다 Aa</span><small>${esc(f.desc)}</small></span>${f.id === S.font ? ic('check') : ''}</button>`).join('')}</div>
+    <h2 class="sec">${ic('type')} 글꼴</h2><div class="fontlist">${FONTS.map((f) => `<button class="fontopt${f.id === S.font ? ' on' : ''}" data-font="${f.id}"><span><span class="nm" style="font-family:${esc(stackOf(f.id))}">${esc(f.name)} 가나다 Aa</span><small>${esc(f.desc)}</small></span>${f.id === S.font ? ic('check') : ''}</button>`).join('')}</div>
     <div class="card"><div class="setrow"><b>글자 크기</b><div class="stepper"><button class="iconbtn" id="sm" aria-label="작게">가-</button><output>${S.size + 1} / ${SIZES.length}</output><button class="iconbtn" id="lg" aria-label="크게">가+</button></div></div>
     <div class="setrow"><b>줄 간격</b><div class="chips">${['좁게', '보통', '넓게'].map((t, i) => `<button class="chip${S.lh === i ? ' on' : ''}" data-lh="${i}">${t}</button>`).join('')}</div></div></div>
-    <h2>화면 색</h2><div class="themes3">${[['light', '밝게', '#fffdf9', '#1e1b16'], ['paper', '종이', '#f3e9d4', '#33281a'], ['dark', '어둡게', '#1c1a17', '#efe8db']].map(([id, n, bg, fg]) => `<button data-theme-set="${id}" class="${S.theme === id ? 'on' : ''}" style="background:${bg};color:${fg}">${n}</button>`).join('')}</div>`;
+    <h2 class="sec">${ic('palette')} 화면 색</h2><div class="themes3">${[['light', '밝게', '#fffdf9', '#1e1b16'], ['paper', '종이', '#f3e9d4', '#33281a'], ['dark', '어둡게', '#1c1a17', '#efe8db']].map(([id, n, bg, fg]) => `<button data-theme-set="${id}" class="${S.theme === id ? 'on' : ''}" style="background:${bg};color:${fg}">${n}</button>`).join('')}</div>`;
 }
 function bindPrefs(root, redraw) {
   const save = () => { settings.save(S); applyTheme(); redraw(); };
@@ -305,14 +316,14 @@ route(/^\/settings$/, async () => {
   const draw = () => {
     const y = window.scrollY;
     view.innerHTML = `<div class="rhead"><p class="display">설정</p></div>
-      <h2 style="margin-top:20px">읽기 화면</h2>${prefsHTML()}
-      <h2>메뉴 글씨 크기</h2><div class="chips">${['보통', '크게', '아주 크게'].map((t, i) => `<button class="chip${S.ui === i ? ' on' : ''}" data-ui="${i}">${t}</button>`).join('')}</div>
-      <h2>듣기 목소리</h2><div id="voices"><p class="hint">목소리를 찾는 중…</p></div>
+      <h2 class="sec" style="margin-top:20px">${ic('type')} 읽기 화면</h2>${prefsHTML()}
+      <h2 class="sec">${ic('info')} 메뉴 글씨 크기</h2><div class="chips">${['보통', '크게', '아주 크게'].map((t, i) => `<button class="chip${S.ui === i ? ' on' : ''}" data-ui="${i}">${t}</button>`).join('')}</div>
+      <h2 class="sec">${ic('volume')} 듣기 목소리</h2><div id="voices"><p class="hint">목소리를 찾는 중…</p></div>
       <div class="card"><div class="setrow"><b>읽는 속도</b><div class="stepper"><button class="iconbtn" id="rs" aria-label="느리게">-</button><output>${S.rate.toFixed(1)}배</output><button class="iconbtn" id="rf" aria-label="빠르게">+</button></div></div>
       <div class="setrow"><b>목소리 높낮이</b><div class="chips">${[[0.8, '낮게'], [1, '보통'], [1.2, '높게']].map(([v, t]) => `<button class="chip${S.pitch === v ? ' on' : ''}" data-pitch="${v}">${t}</button>`).join('')}</div></div></div>
-      <h2>성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="fontopt ver${v.id === currentVersion() ? ' on' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}><span><span class="nm" style="font-size:1.05rem">${esc(v.name)}</span><small>${v.available ? (v.id === currentVersion() ? '사용 중' : '사용 가능') : esc(v.note || '준비 중')}</small></span>${v.id === currentVersion() ? ic('check') : ''}</button>`).join('')}</div>
-      <h2>앱</h2><div class="list"><a class="row" href="install.html">설치 방법 · 다른 분께 알리기<small>›</small></a><a class="row" href="share.html">QR 코드 · 포스터 만들기<small>›</small></a></div>
-      <h2>성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint" style="margin-bottom:0">${idx ? esc(idx.note || '') : ''}</p></div>
+      <h2 class="sec">${ic('globe')} 성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="fontopt ver${v.id === currentVersion() ? ' on' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}><span><span class="nm" style="font-size:1.05rem">${esc(v.name)}</span><small>${v.available ? (v.id === currentVersion() ? '사용 중' : '사용 가능') : esc(v.note || '준비 중')}</small></span>${v.id === currentVersion() ? ic('check') : ''}</button>`).join('')}</div>
+      <h2 class="sec">${ic('download')} 앱</h2><div class="list"><a class="row" href="install.html"><span class="bk"><span class="bicon" style="--gc:#2e5a4b">${ic('download')}</span>설치 방법 · 다른 분께 알리기</span><small>›</small></a><a class="row" href="share.html"><span class="bk"><span class="bicon" style="--gc:#a8793a">${ic('qr')}</span>QR 코드 · 포스터 만들기</span><small>›</small></a></div>
+      <h2 class="sec">${ic('scroll')} 성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint" style="margin-bottom:0">${idx ? esc(idx.note || '') : ''}</p></div>
       <p class="foot">아름성경 · 버전 ${esc(APP_VERSION)}<br>구절 해설은 다음 단계에서 "참고용"으로 제공될 예정이에요.<br>글꼴: 프리텐다드, 마루부리, 고운바탕, 본명조(Noto Serif KR), 고운돋움 — 모두 무료 글꼴</p>`;
     window.scrollTo(0, y);
     bindPrefs(view, draw);
