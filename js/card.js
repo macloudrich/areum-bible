@@ -24,11 +24,20 @@ export function wrap(ctx, text, maxW) {
   return lines;
 }
 
-export function drawCard(canvas, { text, ref, theme, appName, version = '', font = FONT }) {
+export function drawCard(canvas, { text, ref, theme, appName, version = '', font = FONT, image = null, tone = 'light' }) {
   const S = 1080, P = 110; canvas.width = canvas.height = S;
-  const g = canvas.getContext('2d'), th = THEMES.find((t) => t.id === theme) || THEMES[0];
-  const grad = g.createLinearGradient(0, 0, S, S); grad.addColorStop(0, th.bg[0]); grad.addColorStop(1, th.bg[1]);
-  g.fillStyle = grad; g.fillRect(0, 0, S, S);
+  const g = canvas.getContext('2d');
+  let th = THEMES.find((t) => t.id === theme) || THEMES[0];
+  if (image) {   // 그림 배경: 정사각형에 맞게 잘라 그리고, 글자가 잘 보이도록 막을 씌운다
+    const r = Math.max(S / image.width, S / image.height), w = image.width * r, h = image.height * r;
+    g.drawImage(image, (S - w) / 2, (S - h) / 2, w, h);
+    const dark = tone === 'dark';
+    g.fillStyle = dark ? 'rgba(10,8,20,0.36)' : 'rgba(255,250,240,0.4)'; g.fillRect(0, 0, S, S);
+    th = dark ? { fg: '#ffffff', sub: '#f1e8da' } : { fg: '#1f1a14', sub: '#5b4f40' };
+  } else {
+    const grad = g.createLinearGradient(0, 0, S, S); grad.addColorStop(0, th.bg[0]); grad.addColorStop(1, th.bg[1]);
+    g.fillStyle = grad; g.fillRect(0, 0, S, S);
+  }
   // 장식: 큰 따옴표
   g.fillStyle = th.sub; g.globalAlpha = 0.25; g.font = `bold 260px ${FONT}`; g.textBaseline = 'top'; g.fillText('“', P - 30, 40); g.globalAlpha = 1;
   // 본문: 영역에 맞게 글자 크기 자동 조절

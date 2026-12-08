@@ -5,6 +5,7 @@ import { settings, SIZES, LINE, UI, last, highlights, bookmarks, progress } from
 import { FONTS, stackOf, ensureFont, ensureAllFonts } from './fonts.js';
 import { ic } from './icons.js';
 import { todayRef } from './votd.js';
+import { SCENES, sceneFor, sceneSVG, sceneDataURL, paintScenes, measureTone } from './scenes.js';
 import { COURSES, courseById } from './courses.js';
 import { THEMES, drawCard, toBlob } from './card.js';
 import { APP_NAME, APP_VERSION } from './config.js';
@@ -44,22 +45,24 @@ function mark(h) {
 }
 
 /* ---------- 홈 ---------- */
+const GOSPEL_SCENE = { 39: 'nativity', 40: 'galilee', 41: 'pasture', 42: 'creation' };
 function greet() { const h = new Date().getHours(); return h >= 5 && h < 11 ? '좋은 아침이에요' : h < 17 && h >= 11 ? '평안한 오후예요' : h >= 17 && h < 22 ? '고요한 저녁이에요' : '평안한 밤이에요'; }
 route(/^\/$/, async () => {
   setTitle('아름성경'); document.body.classList.add('home');
   const l = last.get(), e = env(), now = new Date();
   const date = now.toLocaleDateString('ko-KR', { month: 'long', day: 'numeric', weekday: 'long' });
   let h = `<div class="hello"><p class="eyebrow">${esc(date)}</p><p class="display">${greet()}</p></div>`;
-  h += l ? `<a class="hero" href="#/read/${l.b}/${l.c}"><p class="eyebrow">이어 읽기</p><b>${esc(refName(l.b, l.c))}</b><span class="go">계속 읽기 ${ic('arrowR')}</span></a>`
-         : `<a class="hero" href="#/read/42/1"><p class="eyebrow">처음이신가요?</p><b>요한복음 1장부터 시작해요</b><span class="go">읽기 시작 ${ic('arrowR')}</span></a>`;
-  h += `<div class="card votd" id="votd"><p class="eyebrow">오늘의 말씀</p><blockquote>…</blockquote><div class="ref"></div></div>`;
+  const heroScene = l ? sceneFor(l.b, l.c) || (BOOKS[l.b].testament === 'O' ? 'creation' : 'galilee') : 'creation';
+  h += l ? `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/${l.b}/${l.c}"><p class="eyebrow">이어 읽기</p><b>${esc(refName(l.b, l.c))}</b><span class="go">계속 읽기 ${ic('arrowR')}</span></a>`
+         : `<a class="hero" data-scene="${heroScene}" data-region="0,0.45,0.75,0.55" href="#/read/42/1"><p class="eyebrow">처음이신가요?</p><b>요한복음 1장부터 시작해요</b><span class="go">읽기 시작 ${ic('arrowR')}</span></a>`;
+  const [vb, vc, vv] = todayRef(now);
+  h += `<div class="card votd" id="votd" data-scene="${sceneFor(vb, vc) || 'love'}" data-region="0,0.15,1,0.85"><p class="eyebrow">오늘의 말씀</p><blockquote>…</blockquote><div class="ref"></div></div>`;
   h += `<a class="searchbar" href="#/search">${ic('search')} 구절 찾기 · "요한복음 3장 16절"</a>`;
-  h += `<h2>복음서 바로가기</h2><div class="tiles">` + GOSPEL_IDS.map((id) => `<a class="gospel" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${BOOKS[id].chapters}장</small></a>`).join('') + `</div>`;
+  h += `<h2>복음서 바로가기</h2><div class="tiles">` + GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${BOOKS[id].chapters}장</small></a>`).join('') + `</div>`;
   h += `<h2>처음 읽기 코스</h2>` + COURSES.map(courseCard).join('');
   if (!e.standalone) h += `<div class="card banner"><div style="flex:1"><b>앱처럼 설치하기</b><p class="hint">홈 화면 아이콘 · 인터넷 없이도 읽기</p></div><a class="btn soft" href="install.html">${ic('download')} 설치</a></div>`;
   h += `<p class="foot">${idx ? esc(idx.attribution) : ''}</p>`;
-  view.innerHTML = h;
-  const [vb, vc, vv] = todayRef(now);
+  view.innerHTML = h; paintScenes(view);
   try { const d = await loadBook(vb); const box = $('#votd'); if (box) { box.querySelector('blockquote').textContent = d[vc - 1][vv - 1]; box.querySelector('.ref').innerHTML = `<a href="#/read/${vb}/${vc}/${vv}">${esc(refName(vb, vc, vv))} ${ic('arrowR')}</a>`; } } catch { $('#votd')?.remove(); }
 });
 
@@ -67,7 +70,7 @@ function courseCard(c) {
   const p = progress.of(c.id), n = c.days.length, d = p.done.length, next = progress.nextDay(c.id, n);
   const pct = Math.round((d / n) * 100);
   const btn = next ? `<a class="btn pri block" href="${dayHref(c, next)}">${d ? `${next}일차 이어 읽기` : '1일차 시작하기'} · ${esc(c.days[next - 1][0])}</a>` : `<a class="btn block" href="#/course/${c.id}">🎉 완주했어요! 다시 보기</a>`;
-  return `<div class="card course" style="--cc:${c.color}"><div class="ch"><b>${esc(c.title)}</b><span class="badge">${esc(c.sub)}</span></div>
+  return `<div class="card course" style="--cc:${c.color}"><div class="ccover" data-scene="${c.scene}" data-region="0,0.4,0.8,0.6"><span class="badge">${esc(c.sub)}</span><b>${esc(c.title)}</b></div>
     <div class="pbar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div>
     <p class="hint" style="margin:8px 0 12px">${d} / ${n}일 읽음 · <a href="#/course/${c.id}">전체 일정 보기</a></p>${btn}</div>`;
 }
@@ -83,6 +86,7 @@ route(/^\/course\/(\w+)$/, (id) => {
       <div class="list" style="margin-top:16px">${c.days.map(([t, kv], i) => { const day = i + 1, done = p.done.includes(day);
         return `<a class="row day${done ? ' done' : ''}${day === next ? ' now' : ''}" href="${dayHref(c, day)}"><span><b class="dn">${done ? '✓' : day}</b> ${esc(t)}<br><small>${BOOKS[c.book].abbr} ${day}장 · 핵심 ${day}:${kv}</small></span><small>${done ? '읽음' : day === next ? '오늘' : ''}</small></a>`; }).join('')}</div>
       ${p.done.length ? '<button class="btn block" id="reset" style="margin-top:16px">처음부터 다시 하기</button>' : ''}`;
+    paintScenes(view);
     const r = $('#reset'); if (r) r.onclick = () => { if (confirm('진행 기록을 지울까요?')) { progress.reset(c.id); draw(); } };
   };
   draw();
@@ -94,8 +98,9 @@ route(/^\/books$/, () => {
   setTitle('성경');
   const list = (t) => BOOKS.filter((b) => b.testament === t);
   const draw = () => {
-    const gos = testament === 'N' ? `<h2>복음서</h2><div class="tiles">${GOSPEL_IDS.map((id) => `<a class="gospel" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span></a>`).join('')}</div><h2>신약 27권</h2>` : '<h2>구약 39권</h2>';
+    const gos = testament === 'N' ? `<h2>복음서</h2><div class="tiles">${GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span></a>`).join('')}</div><h2>신약 27권</h2>` : '<h2>구약 39권</h2>';
     view.innerHTML = `<div class="seg"><button class="${testament === 'N' ? 'on' : ''}" data-t="N">신약</button><button class="${testament === 'O' ? 'on' : ''}" data-t="O">구약</button></div>${gos}<div class="list">${list(testament).map((b) => `<a class="row" href="#/books/${b.id}">${b.name}<small>${b.chapters}장</small></a>`).join('')}</div>`;
+    paintScenes(view);
     view.querySelectorAll('[data-t]').forEach((x) => (x.onclick = () => { testament = x.dataset.t; draw(); }));
   };
   draw();
@@ -103,7 +108,7 @@ route(/^\/books$/, () => {
 route(/^\/books\/(\d+)$/, (id) => {
   const b = BOOKS[+id]; if (!b) return (location.hash = '#/books');
   setTitle(b.name); testament = b.testament;
-  view.innerHTML = `<div class="rhead"><p class="eyebrow">${b.testament === 'O' ? '구약' : '신약'} · ${b.chapters}장</p><p class="display">${b.name}</p></div><p class="hint">읽을 장을 눌러 주세요</p><div class="grid g5">${Array.from({ length: b.chapters }, (_, i) => `<a class="btn chap" href="#/read/${b.id}/${i + 1}">${i + 1}</a>`).join('')}</div>`;
+  view.innerHTML = `<div class="rhead"><p class="eyebrow">${b.testament === 'O' ? '구약' : '신약'} · ${b.chapters}장</p><p class="display">${b.name}</p></div><p class="hint">읽을 장을 눌러 주세요</p><div class="grid g5">${Array.from({ length: b.chapters }, (_, i) => `<a class="btn chap${sceneFor(b.id, i + 1) ? ' has-scene' : ''}" href="#/read/${b.id}/${i + 1}">${i + 1}</a>`).join('')}</div>`;
 });
 
 /* ---------- 읽기 ---------- */
@@ -124,10 +129,12 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
     cbot = `<button class="btn pri block" id="doneBtn" style="min-height:64px;font-size:1.1rem;margin-top:18px">${progress.of(course.id).done.includes(day) ? '✓ 읽음으로 표시됨 · 코스로 돌아가기' : '✅ 오늘 읽기 완료'}</button>`;
   }
   const navh = `<div class="nav2">${prev ? `<a class="btn ghost" href="${prev}">${ic('arrowL')} 이전 장</a>` : ''}${next ? `<a class="btn pri" href="${next}">다음 장 ${ic('arrowR')}</a>` : ''}</div>`;
-  view.innerHTML = `<div class="rhead"><p class="eyebrow">${esc(bk.name)}</p><p class="display">${c}장</p></div>
+  const sc = sceneFor(b, c);
+  view.innerHTML = `${sc ? `<div class="rhead rbanner" data-scene="${sc}" data-region="0,0.45,0.7,0.55"><p class="eyebrow">${esc(bk.name)} · ${esc(SCENES[sc].name)}</p><p class="display">${c}장</p></div>` : `<div class="rhead"><p class="eyebrow">${esc(bk.name)}</p><p class="display">${c}장</p></div>`}
     <div class="toolbar"><button class="chip on" id="readAll">${ic('play')} 듣기</button><a class="chip" href="#/books/${b}">${ic('list')} 장 목록</a><button class="chip" id="typeBtn">${ic('type')} 글꼴·크기</button></div>${ctop}<div class="verses" id="vs">${texts.map((t, i) => vHtml(b, c, i + 1, t, hl[i + 1])).join('')}</div>${cbot}${course ? '' : navh}`;
   if (ctop) { const kv = course.days[day - 1][1]; $(`#vs [data-v="${kv}"]`)?.classList.add('key'); view.querySelector('[data-kv]').onclick = (e) => { e.preventDefault(); $(`#vs [data-v="${kv}"]`).scrollIntoView({ block: 'center', behavior: 'smooth' }); };
     $('#doneBtn').onclick = () => { const was = progress.of(course.id).done.includes(day); if (!was) { const p = progress.mark(course.id, day); toast(p.done.length === course.days.length ? '🎉 코스를 모두 마쳤어요!' : `${day}일차 완료! 잘하셨어요`); } location.hash = `#/course/${course.id}`; }; }
+  paintScenes(view);
   let sel = null;
   const vs = $('#vs');
   $('#typeBtn').onclick = () => openPrefsSheet();
@@ -145,7 +152,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
     actions.querySelectorAll('[data-hl]').forEach((x) => (x.onclick = () => { const k = +x.dataset.hl; highlights.set(b, c, sel, k ? k : null); const el = vs.querySelector(`[data-v="${sel}"]`); el.classList.remove('h1', 'h2', 'h3'); if (k) el.classList.add('h' + k); }));
     $('#aBm').onclick = () => { const on = bookmarks.toggle(b, c, sel); toast(on ? '북마크에 담았어요' : '북마크를 뺐어요'); refreshBm(); select(sel); };
     $('#aTts').onclick = () => readFrom(sel);
-    $('#aCard').onclick = () => openCard(refName(b, c, sel), texts[sel - 1]);
+    $('#aCard').onclick = () => openCard(refName(b, c, sel), texts[sel - 1], sc);
     $('#aExp').onclick = () => toast('구절 해설은 준비 중이에요.');
     $('#aCp').onclick = async () => { const t = `${refName(b, c, sel)}\n${texts[sel - 1]}\n(${vName()})`; try { await navigator.clipboard.writeText(t); toast('복사했어요'); } catch { toast('이 환경에서는 복사할 수 없어요'); } };
     $('#aClose').onclick = () => { actions.hidden = true; document.body.classList.remove('act'); sel = null; vs.querySelectorAll('.sel').forEach((x) => x.classList.remove('sel')); };
@@ -163,29 +170,33 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
   window.scrollTo(0, 0); if (vid) vs.querySelector(`[data-v="${vid}"]`)?.scrollIntoView({ block: 'center' });
 });
 /* ---------- 이미지 카드 ---------- */
-function openCard(ref, text) {
+function openCard(ref, text, scene) {
   tts.stop();
-  let theme = S.cardTheme || 'dawn';
+  const themes = scene ? [{ id: 'scene', name: '그림', scene }, ...THEMES] : THEMES;
+  let theme = scene ? 'scene' : S.cardTheme && S.cardTheme !== 'scene' ? S.cardTheme : 'dawn';
+  let img = null, tone = scene ? SCENES[scene].tone : 'light';
   const m = document.createElement('div'); m.className = 'modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', '말씀 카드');
   m.innerHTML = `<div class="sheet"><div class="mh"><b>말씀 카드</b><button class="iconbtn" data-x aria-label="닫기">${ic('x')}</button></div>
     <canvas id="cardCv" aria-label="${esc(ref)} 말씀 카드 미리보기"></canvas>
-    <div class="themes">${THEMES.map((t) => `<button class="th${t.id === theme ? ' on' : ''}" data-th="${t.id}" style="background:linear-gradient(135deg,${t.bg[0]},${t.bg[1]})" aria-label="${t.name}"><span style="color:${t.fg}">${t.name}</span></button>`).join('')}</div>
+    <div class="themes">${themes.map((t) => t.scene ? `<button class="th th-scene${t.id === theme ? ' on' : ''}" data-th="scene" aria-label="그림 배경">${sceneSVG(t.scene, 'th-art')}<span>그림</span></button>` : `<button class="th${t.id === theme ? ' on' : ''}" data-th="${t.id}" style="background:linear-gradient(135deg,${t.bg[0]},${t.bg[1]})" aria-label="${t.name}"><span style="color:${t.fg}">${t.name}</span></button>`).join('')}</div>
     <div class="grid g2"><button class="btn pri" id="cShare">${ic('share')} 보내기</button><button class="btn" id="cSave">${ic('download')} 사진 저장</button></div>
     <p class="hint" style="margin:8px 0 0">카톡·문자로 보내거나 사진으로 저장할 수 있어요.</p></div>`;
   document.body.appendChild(m); document.body.classList.add('modal-open');
   const cv = m.querySelector('#cardCv');
   const font = stackOf(S.font);
-  const draw = () => drawCard(cv, { text, ref, theme, appName: APP_NAME, version: vName(), font });
+  const draw = () => drawCard(cv, { text, ref, theme, appName: APP_NAME, version: vName(), font, image: theme === 'scene' ? img : null, tone });
+  if (scene) { const im = new Image(); im.onload = () => { img = im; draw(); }; im.src = sceneDataURL(scene); measureTone(scene, [0.1, 0.15, 0.8, 0.7]).then((t) => { tone = t; draw(); }); }
   draw(); if (document.fonts) document.fonts.load(`500 60px ${font}`, text.slice(0, 20)).then(draw, () => {});
   const close = () => { m.remove(); document.body.classList.remove('modal-open'); };
   m.onclick = (e) => { if (e.target === m || e.target.closest('[data-x]')) close(); };
-  m.querySelectorAll('[data-th]').forEach((x) => (x.onclick = () => { theme = x.dataset.th; S.cardTheme = theme; settings.save(S); m.querySelectorAll('.th').forEach((y) => y.classList.toggle('on', y === x)); draw(); }));
+  m.querySelectorAll('[data-th]').forEach((x) => (x.onclick = () => { theme = x.dataset.th; if (theme !== 'scene') { S.cardTheme = theme; settings.save(S); } m.querySelectorAll('.th').forEach((y) => y.classList.toggle('on', y === x)); draw(); }));
   const fname = `${ref.replace(/\s+/g, '')}.png`;
-  const save = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(await toBlob(cv)); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('사진을 저장했어요'); };
+  const blob = async () => { try { const b = await toBlob(cv); if (b) return b; } catch {} theme = 'dawn'; draw(); toast('이 기기에서는 그림 배경을 저장할 수 없어 기본 배경으로 바꿨어요'); return toBlob(cv); };
+  const save = async () => { const a = document.createElement('a'); a.href = URL.createObjectURL(await blob()); a.download = fname; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); toast('사진을 저장했어요'); };
   m.querySelector('#cSave').onclick = save;
   m.querySelector('#cShare').onclick = async () => {
     try {
-      const file = new File([await toBlob(cv)], fname, { type: 'image/png' });
+      const file = new File([await blob()], fname, { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: ref, text: `${ref} (${vName()})` }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
     toast('이 기기에서는 바로 보내기가 안 돼요. 사진으로 저장할게요.'); save();

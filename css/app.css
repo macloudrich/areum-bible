@@ -55,7 +55,7 @@ h2{font-size:1.15rem;font-weight:700;margin:28px 2px 12px;letter-spacing:-.02em}
 /* 홈 */
 .hello{padding:8px 2px 4px}
 .hero{display:block;text-decoration:none;color:var(--pri-ink);background:var(--pri);border-radius:var(--r-lg);padding:22px;margin:16px 0 0;position:relative;overflow:hidden}
-.hero::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
+.hero:not(.scene-host)::after{content:"";position:absolute;right:-40px;top:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.08)}
 .hero .eyebrow{color:inherit;opacity:.8}
 .hero b{display:block;font-size:1.35rem;margin-top:4px}
 .hero .go{display:inline-flex;align-items:center;gap:6px;margin-top:14px;font-weight:600;font-size:.95rem;opacity:.95}
@@ -171,3 +171,45 @@ body.modal-open{overflow:hidden}
 .sz{display:flex;align-items:center;gap:12px}
 .fontopt.voice{cursor:pointer}
 .fontopt.voice .iconbtn{flex:none}
+
+/* ---------- 그림 배경 · 그라데이션 ---------- */
+:root{--glow:#f8d9c2;--glow2:#d9e7f0}
+html[data-theme=paper]{--glow:#eccfa6;--glow2:#e2d6bb}
+html[data-theme=dark]{--glow:#3a2a3f;--glow2:#1d2a36}
+body{background:radial-gradient(110% 340px at 15% -60px,var(--glow) 0,transparent 70%),radial-gradient(90% 300px at 100% -40px,var(--glow2) 0,transparent 70%),var(--bg);background-repeat:no-repeat}
+.scene-host{position:relative;overflow:hidden;isolation:isolate;background:none!important}
+.scene-host>.scene-art{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:block}
+.scene-host::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none}
+.scene-host.on-dark{color:#fff;text-shadow:0 1px 10px rgba(0,0,0,.35)}
+.scene-host.on-dark::after{background:linear-gradient(to top,rgba(8,6,18,.62),rgba(8,6,18,.18) 55%,rgba(8,6,18,0))}
+.scene-host.on-light{color:#1e1b16}
+.scene-host.on-light::after{background:linear-gradient(to top,rgba(255,251,243,.82),rgba(255,251,243,.35) 55%,rgba(255,251,243,0))}
+.scene-host.on-dark .eyebrow,.scene-host.on-dark small{color:rgba(255,255,255,.88)}
+.scene-host.on-light .eyebrow,.scene-host.on-light small{color:#4e463b}
+.scene-host.on-dark a{color:#fff}.scene-host.on-light a{color:#1e1b16}
+/* 홈 이어 읽기 */
+.hero.scene-host{min-height:188px;display:flex;flex-direction:column;justify-content:flex-end;box-shadow:var(--shadow)}
+.hero.scene-host::before{display:none}
+.hero.scene-host .go{color:inherit}
+/* 오늘의 말씀: 글이 길어 막을 더 진하게 */
+.votd.scene-host{min-height:200px;border:0}
+.votd.scene-host.on-dark::after{background:rgba(10,8,22,.5)}
+.votd.scene-host.on-light::after{background:rgba(255,251,243,.72)}
+.votd.scene-host .eyebrow{color:inherit;opacity:.9}
+/* 복음서 타일 */
+.gospel.scene-host{border:0}
+.gospel.scene-host .big{color:inherit}
+.gospel.scene-host.on-dark::after{background:rgba(8,6,18,.38)}
+.gospel.scene-host.on-light::after{background:rgba(255,251,243,.45)}
+/* 코스 표지 */
+.ccover{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;min-height:124px;margin:-20px -20px 4px;padding:16px 20px;border-radius:var(--r-lg) var(--r-lg) 0 0;font-size:1.15rem}
+.ccover .badge{align-self:flex-start;background:rgba(255,255,255,.85);color:#3b342a;text-shadow:none}
+/* 읽기 화면 장 제목 그림 */
+.rbanner{min-height:200px;display:flex;flex-direction:column;justify-content:flex-end;padding:20px;border-radius:var(--r-lg);margin-top:6px;box-shadow:var(--shadow)}
+.rbanner .display{font-size:2.4rem}
+.chap.has-scene{position:relative}
+.chap.has-scene::after{content:"";position:absolute;top:8px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+/* 카드 테마: 그림 */
+.th-scene{position:relative;overflow:hidden;padding:0;color:#fff;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+.th-scene .th-art{position:absolute;inset:0;width:100%;height:100%}
+.th-scene span{position:relative}

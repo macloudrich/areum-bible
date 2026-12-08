@@ -6,7 +6,7 @@ const CACHE = 'bible-app-' + VERSION;       // 앱 화면 파일(버전마다 �
 const DATA_CACHE = 'bible-data';             // 성경 본문(버전이 바뀌어도 유지, 바뀐 파일만 새로 받음)
 const FONT_CACHE = 'bible-fonts';            // 글꼴(유지)
 const KEEP = [CACHE, DATA_CACHE, FONT_CACHE];
-const SHELL = ["./", "index.html", "install.html", "share.html", "manifest.webmanifest", "css/app.css", "js/app.js", "js/books.js", "js/parse.js", "js/data.js", "js/store.js", "js/tts.js", "js/voice.js", "js/install.js", "js/qr.js","js/courses.js","js/card.js","js/config.js","js/fonts.js","js/icons.js","js/votd.js", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "data/versions.json","data/krv/index.json"];
+const SHELL = ["./", "index.html", "install.html", "share.html", "manifest.webmanifest", "css/app.css", "js/app.js", "js/books.js", "js/parse.js", "js/data.js", "js/store.js", "js/tts.js", "js/voice.js", "js/install.js", "js/qr.js","js/courses.js","js/card.js","js/config.js","js/fonts.js","js/icons.js","js/votd.js","js/scenes.js","icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "data/versions.json","data/krv/index.json"];
 const BOOKS = Array.from({ length: 66 }, (_, i) => `data/krv/books/${i}.json`);
 const FONT_HOSTS = ['cdn.jsdelivr.net', 'hangeul.pstatic.net', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const isData = (path) => /\/data\//.test(path);

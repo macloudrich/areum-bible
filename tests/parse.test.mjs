@@ -46,3 +46,5 @@ test('코스: 일수 = 장 수, 핵심 구절이 실제로 존재', () => {
 });
 import { VOTD } from '../js/votd.js';
 test('오늘의 말씀 구절이 모두 존재', () => { for (const [b, c, v] of VOTD) assert.ok(idx.counts[b][c - 1] >= v, `${b} ${c}:${v}`); });
+import { sceneChapters, SCENES } from '../js/scenes.js';
+test('그림이 연결된 장이 모두 실제로 존재', () => { const l = sceneChapters(); assert.ok(l.length >= 60); for (const [b, c] of l) assert.ok(c >= 1 && c <= BOOKS[b].chapters, `${b}:${c}`); assert.equal(Object.keys(SCENES).length, 17); });
