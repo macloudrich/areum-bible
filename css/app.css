@@ -64,7 +64,7 @@ h2{font-size:1.15rem;font-weight:700;margin:28px 2px 12px;letter-spacing:-.02em}
 .votd blockquote{margin:10px 0 12px;font-family:var(--read);font-size:1.2rem;line-height:1.7}
 .votd .ref{font-weight:700;font-size:.9rem}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
-.gospel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;aspect-ratio:1/1.05;border-radius:var(--r-md);background:var(--surface);
+.gospel{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:118px;padding:14px 4px 12px;line-height:1.25;text-align:center;word-break:keep-all;border-radius:var(--r-md);background:var(--surface);
   box-shadow:var(--shadow);text-decoration:none;color:var(--ink);border:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
 .gospel .big{font-family:var(--serif);font-size:1.9rem;line-height:1;color:var(--pri)}
 .gospel small{font-size:.78rem;color:var(--mute);font-weight:600}
@@ -265,3 +265,5 @@ main.enter{animation:enter .32s ease-out}
 .scene-host .credit a{text-decoration:underline}
 .votd.scene-host{padding-bottom:30px}
 .rbanner.has-photo{min-height:220px}
+.gospel span:not(.big){font-size:.88rem;font-weight:700}
+.tiles+.more{display:block;text-align:right;margin:10px 2px 0;font-size:.88rem;font-weight:700;text-decoration:none}

@@ -50,6 +50,9 @@ function mark(h) {
 
 /* ---------- 홈 ---------- */
 const GOSPEL_SCENE = { 39: 'nativity', 40: 'galilee', 41: 'pasture', 42: 'creation' };
+// 구약 바로가기: 처음 읽는 분께 많이 권하는 네 권
+const OT_PICKS = [[0, 'creation', '창조와 믿음의 시작'], [1, 'redsea', '출애굽과 십계명'], [18, 'pasture', '기도와 찬양'], [19, 'mount', '삶의 지혜']];
+const tile = (id, scene, sub) => `<a class="gospel" data-scene="${scene}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${sub || BOOKS[id].chapters + '장'}</small></a>`;
 function greet() { const h = new Date().getHours(); return h >= 5 && h < 11 ? '좋은 아침이에요' : h < 17 && h >= 11 ? '평안한 오후예요' : h >= 17 && h < 22 ? '고요한 저녁이에요' : '평안한 밤이에요'; }
 route(/^\/$/, async () => {
   setTitle('아름성경'); document.body.classList.add('home');
@@ -64,7 +67,8 @@ route(/^\/$/, async () => {
   const [vb, vc, vv] = todayRef(now);
   h += `<div class="card votd" id="votd" data-scene="${sceneFor(vb, vc) || 'love'}" data-region="0,0.15,1,0.85" data-credit><p class="eyebrow">오늘의 말씀</p><blockquote>…</blockquote><div class="ref"></div></div>`;
   h += `<a class="searchbar" href="#/search">${ic('search')} 구절 찾기 · "요한복음 3장 16절"</a>`;
-  h += `<h2 class="sec">${ic('heart')} 복음서 바로가기</h2><div class="tiles">` + GOSPEL_IDS.map((id) => `<a class="gospel" data-scene="${GOSPEL_SCENE[id]}" data-region="0.2,0.2,0.6,0.7" href="#/books/${id}"><span class="big">${BOOKS[id].abbr}</span><span>${BOOKS[id].name.replace('복음', '')}</span><small>${BOOKS[id].chapters}장</small></a>`).join('') + `</div>`;
+  h += `<h2 class="sec">${ic('heart')} 복음서 바로가기</h2><div class="tiles">${GOSPEL_IDS.map((id) => tile(id, GOSPEL_SCENE[id])).join('')}</div><a class="more" href="#/books?t=N">신약 27권 전체 보기 ›</a>`;
+  h += `<h2 class="sec">${ic('scroll')} 구약 바로가기</h2><div class="tiles">${OT_PICKS.map(([id, sc]) => tile(id, sc)).join('')}</div><a class="more" href="#/books?t=O">구약 39권 전체 보기 ›</a>`;
   h += `<h2 class="sec">${ic('route')} 처음 읽기 코스</h2>` + COURSES.map(courseCard).join('');
   if (!e.standalone) h += `<div class="card banner"><div style="flex:1"><b>앱처럼 설치하기</b><p class="hint">홈 화면 아이콘 · 인터넷 없이도 읽기</p></div><a class="btn soft" href="install.html">${ic('download')} 설치</a></div>`;
   h += `<p class="foot">${idx ? esc(idx.attribution) : ''}</p>`;
@@ -100,7 +104,8 @@ route(/^\/course\/(\w+)$/, (id) => {
 
 /* ---------- 책 목록 / 장 격자 ---------- */
 let testament = 'N';
-route(/^\/books$/, () => {
+route(/^\/books(?:\?t=([NO]))?$/, (t) => {
+  if (t) testament = t;
   setTitle('성경');
   const list = (t) => BOOKS.filter((b) => b.testament === t);
   const draw = () => {

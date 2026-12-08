@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg.on('pageerror',lambda e: errs.append(str(e)))
     pg.goto(B+'index.html'); pg.wait_for_selector('.gospel')
     pg.screenshot(path='/tmp/shots/home.png')
-    check('홈 복음서 버튼 4개', pg.locator('.gospel').count()==4)
+    check('홈 복음서·구약 타일 8개', pg.locator('.gospel').count()==8)
     pg.goto(B+'index.html#/read/42/3'); pg.wait_for_selector('.v')
     t=pg.locator('.v[data-v="16"]').inner_text()
     check('요3:16 본문', '하나님이 세상을 이처럼 사랑하사' in t, t[:30])
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     d.value.save_as('/tmp/shots/card_long.png'); pg.click('[data-x]')
     # 그림 배경
     pg.goto(B+'index.html'); pg.wait_for_selector('.hero'); pg.wait_for_timeout(600)
-    check('홈 그림 배경(이어 읽기·오늘의 말씀·복음서)', pg.locator('.hero .scene-art').count()==1 and pg.locator('#votd .scene-art').count()==1 and pg.locator('.gospel .scene-art').count()==4)
+    check('홈 그림 배경(이어 읽기·오늘의 말씀·복음서)', pg.locator('.hero .scene-art').count()==1 and pg.locator('#votd .scene-art').count()==1 and pg.locator('.gospel .scene-art').count()==8)
     check('글자색 자동 판정', pg.locator('.scene-host[data-tone]').count()>=6, str(pg.locator('.scene-host[data-tone]').count()))
     pg.goto(B+'index.html#/read/42/20'); pg.wait_for_selector('.v'); pg.wait_for_timeout(400)
     check('유명한 장 제목 그림(요20 빈 무덤)', pg.locator('.rbanner .scene-art').count()==1 and '빈 무덤' in pg.inner_text('.rbanner'))
