@@ -273,10 +273,11 @@ route(/^\/drawer$/, async () => {
 
 /* ---------- 읽기 설정 (설정 화면 + 읽기 화면 시트 공용) ---------- */
 function prefsHTML() {
-  return `<div class="preview" id="pv"><sup>1</sup>여호와는 나의 목자시니 내가 부족함이 없으리로다</div>
+  return `<div class="pv-wrap"><div class="preview" id="pv"><small class="pv-label">미리보기</small><sup>1</sup>여호와는 나의 목자시니 내가 부족함이 없으리로다</div>
     <h2 class="sec">${ic('type')} 글꼴</h2><div class="fontlist">${FONTS.map((f) => `<button class="fontopt${f.id === S.font ? ' on' : ''}" data-font="${f.id}"><span><span class="nm" style="font-family:${esc(stackOf(f.id))}">${esc(f.name)} 가나다 Aa</span><small>${esc(f.desc)}</small></span>${f.id === S.font ? ic('check') : ''}</button>`).join('')}</div>
     <div class="card"><div class="setrow"><b>글자 크기</b><div class="stepper"><button class="iconbtn" id="sm" aria-label="작게">가-</button><output>${S.size + 1} / ${SIZES.length}</output><button class="iconbtn" id="lg" aria-label="크게">가+</button></div></div>
     <div class="setrow"><b>줄 간격</b><div class="chips">${['좁게', '보통', '넓게'].map((t, i) => `<button class="chip${S.lh === i ? ' on' : ''}" data-lh="${i}">${t}</button>`).join('')}</div></div></div>
+    </div>
     <h2 class="sec">${ic('palette')} 화면 색</h2><div class="themes3">${[['light', '밝게', '#fffdf9', '#1e1b16'], ['paper', '종이', '#f3e9d4', '#33281a'], ['dark', '어둡게', '#1c1a17', '#efe8db']].map(([id, n, bg, fg]) => `<button data-theme-set="${id}" class="${S.theme === id ? 'on' : ''}" style="background:${bg};color:${fg}">${n}</button>`).join('')}</div>`;
 }
 function bindPrefs(root, redraw) {

@@ -267,3 +267,8 @@ main.enter{animation:enter .32s ease-out}
 .rbanner.has-photo{min-height:220px}
 .gospel span:not(.big){font-size:.88rem;font-weight:700}
 .tiles+.more{display:block;text-align:right;margin:10px 2px 0;font-size:.88rem;font-weight:700;text-decoration:none}
+/* 읽기 설정 미리보기: 줄 간격 설정까지 화면 위쪽에 따라다님 */
+.pv-wrap{position:relative}
+.pv-wrap>.preview{position:sticky;top:calc(64px + env(safe-area-inset-top));z-index:4;background:var(--bg);border:1px solid var(--line);box-shadow:0 10px 24px rgba(30,20,5,.12);margin-top:12px}
+.pv-label{display:block;font-family:var(--sans);font-size:.7rem;font-weight:700;color:var(--gold);letter-spacing:.08em;margin-bottom:4px;line-height:1.2}
+.sheet .pv-wrap>.preview{top:-10px}
