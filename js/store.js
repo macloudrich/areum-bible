@@ -8,7 +8,7 @@ export const LINE = [1.65, 1.85, 2.1];               // 줄 간격: 좁게·보�
 export const UI = [17, 19, 21];                      // 화면(메뉴) 글씨: 보통·크게·아주 크게
 export const settings = {
   get: () => {
-    const s = { size: 3, theme: 'light', font: 'maruburi', lh: 1, ui: 0, rate: 0.9, ...get('settings', {}) };
+    const s = { size: 3, theme: 'light', font: 'maruburi', lh: 1, ui: 0, rate: 0.9, pitch: 1, voice: '', ...get('settings', {}) };
     if (s.dark === true && !get('settings', {}).theme) s.theme = 'dark'; // 이전 버전 설정 이어받기
     s.size = Math.min(Math.max(0, s.size), SIZES.length - 1);
     return s;

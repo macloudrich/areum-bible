@@ -136,7 +136,9 @@ input[type=text]:focus{border-color:var(--pri)}
 #toast.show{opacity:1;transform:translateX(-50%)}
 
 /* 설정 */
-.setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.setrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 12px;padding:6px 0}
+.setrow b{white-space:nowrap}
+.setrow .chips{flex-wrap:nowrap}
 .setrow+.setrow{border-top:1px solid var(--line);padding-top:14px;margin-top:8px}
 .setrow b{font-size:1rem}
 .stepper{display:flex;align-items:center;gap:8px}
@@ -167,3 +169,5 @@ body.modal-open{overflow:hidden}
 
 /* 설치 안내 페이지 공용 */
 .sz{display:flex;align-items:center;gap:12px}
+.fontopt.voice{cursor:pointer}
+.fontopt.voice .iconbtn{flex:none}

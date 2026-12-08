@@ -155,7 +155,7 @@ route(/^\/read\/(\d+)\/(\d+)(?:\/(\d+))?(?:\?c=(\w+)-(\d+))?$/, async (bid, cid,
     if (!tts.ttsSupported()) return toast('이 기기에서는 낭독을 지원하지 않아요.');
     const items = texts.map((t, i) => ({ v: i + 1, text: `${i + 1}절. ${t}` })).filter((x) => x.v >= start);
     const btn = $('#readAll'); btn.innerHTML = `${ic('stop')} 멈추기`; btn.dataset.on = '1';
-    tts.speak(items, S.rate, (it) => { vs.querySelectorAll('.speaking').forEach((x) => x.classList.remove('speaking')); const el = vs.querySelector(`[data-v="${it.v}"]`); el.classList.add('speaking'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+    tts.speak(items, { rate: S.rate, pitch: S.pitch, voice: S.voice }, (it) => { vs.querySelectorAll('.speaking').forEach((x) => x.classList.remove('speaking')); const el = vs.querySelector(`[data-v="${it.v}"]`); el.classList.add('speaking'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
       () => { vs.querySelectorAll('.speaking').forEach((x) => x.classList.remove('speaking')); btn.innerHTML = `${ic('play')} 듣기`; btn.dataset.on = ''; });
   }
   $('#readAll').onclick = (e) => { if (e.currentTarget.dataset.on) { tts.stop(); e.currentTarget.innerHTML = `${ic('play')} 듣기`; e.currentTarget.dataset.on = ''; vs.querySelectorAll('.speaking').forEach((x) => x.classList.remove('speaking')); } else readFrom(1); };
@@ -264,6 +264,30 @@ function openPrefsSheet() {
   draw();
 }
 
+/* ---------- 듣기 목소리 ---------- */
+const GENDER = { m: '남성', f: '여성', '': '' };
+async function drawVoices() {
+  const box = $('#voices'); if (!box) return;
+  if (!tts.ttsSupported()) { box.innerHTML = '<p class="hint">이 브라우저는 듣기 기능을 지원하지 않아요.</p>'; return; }
+  const list = await tts.koVoices(); if (!$('#voices')) return;
+  const cur = list.some((v) => v.voiceURI === S.voice) ? S.voice : '';
+  const opt = (uri, name, sub, g) => `<div class="fontopt voice${uri === cur ? ' on' : ''}" data-voice="${esc(uri)}" role="button" tabindex="0">
+      <span><span class="nm" style="font-size:1.05rem">${esc(name)} ${g ? `<span class="badge">${GENDER[g]}</span>` : ''}</span><small>${esc(sub)}</small></span>
+      <button class="iconbtn" data-try="${esc(uri)}" aria-label="${esc(name)} 들어보기">${ic('play')}</button></div>`;
+  const clean = (n) => n.replace(/^(Microsoft|Google)\s*/i, '').replace(/\s*\(.*?\)\s*/g, ' ').replace(/ - Korean.*$/i, '').replace(/\s*Online\b/i, '').trim() || n;
+  let h = `<div class="fontlist">${opt('', '기기 기본 목소리', '휴대폰에 설정된 기본 음성', '')}${list.map((v) => opt(v.voiceURI, clean(v.name), v.localService ? '기기에 설치됨 · 인터넷 없이 가능' : '온라인 음성 · 인터넷 필요', tts.genderOf(v))).join('')}</div>`;
+  const hasM = list.some((v) => tts.genderOf(v) === 'm');
+  if (list.length <= 1 || !hasM) h += `<div class="card" style="margin-top:12px"><b>${list.length <= 1 ? '이 기기에는 목소리가 하나뿐이에요' : '남성 목소리가 보이지 않나요?'}</b>
+      <p class="hint" style="margin-bottom:0">휴대폰 설정에서 한국어 음성을 더 내려받으면 여기에 나타나요. (메뉴 이름은 기기마다 조금 달라요)<br>
+      · <b>아이폰</b>: 설정 → 손쉬운 사용 → 읽기 및 말하기 → 음성 → 한국어<br>
+      · <b>안드로이드</b>: 설정 → 접근성(또는 일반) → 텍스트 음성 변환 → 기본 엔진의 설정 → 음성 설치 → 한국어<br>
+      · <b>윈도우 PC</b>: 엣지 브라우저에서 열면 남성(InJoon)·여성(SunHi) 목소리를 고를 수 있어요<br>
+      안드로이드 크롬은 목록 대신 휴대폰에서 고른 기본 음성으로 읽어요. "목소리 높낮이 낮게"를 고르면 더 낮고 굵은 목소리가 돼요.</p></div>`;
+  box.innerHTML = h;
+  box.querySelectorAll('[data-voice]').forEach((x) => (x.onclick = (e) => { if (e.target.closest('[data-try]')) return; S.voice = x.dataset.voice; settings.save(S); drawVoices(); tts.sample(S.voice, S.rate, S.pitch); }));
+  box.querySelectorAll('[data-try]').forEach((x) => (x.onclick = () => tts.sample(x.dataset.try, S.rate, S.pitch)));
+}
+
 /* ---------- 설정 ---------- */
 route(/^\/settings$/, async () => {
   setTitle('설정'); const vers = await loadVersions(); ensureAllFonts();
@@ -272,7 +296,9 @@ route(/^\/settings$/, async () => {
     view.innerHTML = `<div class="rhead"><p class="display">설정</p></div>
       <h2 style="margin-top:20px">읽기 화면</h2>${prefsHTML()}
       <h2>메뉴 글씨 크기</h2><div class="chips">${['보통', '크게', '아주 크게'].map((t, i) => `<button class="chip${S.ui === i ? ' on' : ''}" data-ui="${i}">${t}</button>`).join('')}</div>
-      <h2>낭독</h2><div class="card"><div class="setrow"><b>읽는 속도</b><div class="stepper"><button class="iconbtn" id="rs" aria-label="느리게">-</button><output>${S.rate.toFixed(1)}배</output><button class="iconbtn" id="rf" aria-label="빠르게">+</button></div></div></div>
+      <h2>듣기 목소리</h2><div id="voices"><p class="hint">목소리를 찾는 중…</p></div>
+      <div class="card"><div class="setrow"><b>읽는 속도</b><div class="stepper"><button class="iconbtn" id="rs" aria-label="느리게">-</button><output>${S.rate.toFixed(1)}배</output><button class="iconbtn" id="rf" aria-label="빠르게">+</button></div></div>
+      <div class="setrow"><b>목소리 높낮이</b><div class="chips">${[[0.8, '낮게'], [1, '보통'], [1.2, '높게']].map(([v, t]) => `<button class="chip${S.pitch === v ? ' on' : ''}" data-pitch="${v}">${t}</button>`).join('')}</div></div></div>
       <h2>성경 번역본</h2><div class="grid">${vers.versions.map((v) => `<button class="fontopt ver${v.id === currentVersion() ? ' on' : ''}" data-ver="${v.id}" ${v.available ? '' : 'disabled'}><span><span class="nm" style="font-size:1.05rem">${esc(v.name)}</span><small>${v.available ? (v.id === currentVersion() ? '사용 중' : '사용 가능') : esc(v.note || '준비 중')}</small></span>${v.id === currentVersion() ? ic('check') : ''}</button>`).join('')}</div>
       <h2>앱</h2><div class="list"><a class="row" href="install.html">설치 방법 · 다른 분께 알리기<small>›</small></a><a class="row" href="share.html">QR 코드 · 포스터 만들기<small>›</small></a></div>
       <h2>성경 본문 정보</h2><div class="card"><b>${idx ? esc(idx.version) : ''}</b><p class="hint">${idx ? esc(idx.attribution) : ''}</p><p class="hint" style="margin-bottom:0">${idx ? esc(idx.note || '') : ''}</p></div>
@@ -281,6 +307,8 @@ route(/^\/settings$/, async () => {
     bindPrefs(view, draw);
     view.querySelectorAll('[data-ui]').forEach((x) => (x.onclick = () => { S.ui = +x.dataset.ui; settings.save(S); applyTheme(); draw(); }));
     view.querySelectorAll('[data-ver]:not([disabled])').forEach((x) => (x.onclick = async () => { try { S.version = await useVersion(x.dataset.ver); idx = await loadIndex(); settings.save(S); toast(`${idx.version}(으)로 바꿨어요`); } catch { toast('번역본을 불러오지 못했어요'); } draw(); }));
+    view.querySelectorAll('[data-pitch]').forEach((x) => (x.onclick = () => { S.pitch = +x.dataset.pitch; settings.save(S); draw(); tts.sample(S.voice, S.rate, S.pitch); }));
+    drawVoices();
     $('#rs').onclick = () => { S.rate = Math.max(0.5, +(S.rate - 0.1).toFixed(1)); settings.save(S); draw(); }; $('#rf').onclick = () => { S.rate = Math.min(1.5, +(S.rate + 0.1).toFixed(1)); settings.save(S); draw(); };
   };
   draw();
