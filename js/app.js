@@ -3,7 +3,7 @@ import { BADGES, evaluate, checkNew } from './badges.js';
 import { parseRef } from './parse.js';
 import { loadBook, loadIndex, verseCount, loadVersions, useVersion, currentVersion } from './data.js';
 import { settings, SIZES, LINE, UI, last, highlights, bookmarks, progress, readlog, streakOf, weekCount } from './store.js';
-import { FONTS, stackOf, ensureFont, ensureAllFonts } from './fonts.js';
+import { FONTS, stackOf, ensureFont, ensureAllFonts, scaleOf } from './fonts.js';
 import { ic } from './icons.js';
 import { todayRef } from './votd.js';
 import { SCENES, sceneFor, sceneSVG, sceneDataURL, paintScenes, measureTone } from './scenes.js';
@@ -22,7 +22,7 @@ let S = settings.get(), idx = null;
 
 function applyTheme() {
   const r = document.documentElement, st = r.style;
-  r.dataset.theme = S.theme; st.setProperty('--fs', SIZES[S.size] + 'px'); st.setProperty('--lh', LINE[S.lh]);
+  r.dataset.theme = S.theme; st.setProperty('--fs', Math.round(SIZES[S.size] * scaleOf(S.font)) + 'px'); st.setProperty('--lh', LINE[S.lh]);
   st.setProperty('--ui', UI[S.ui] + 'px'); st.setProperty('--read', stackOf(S.font)); ensureFont(S.font);
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = getComputedStyle(document.body).getPropertyValue('--bg').trim() || '#f6f2ea';
 }
@@ -274,7 +274,7 @@ route(/^\/drawer$/, async () => {
 /* ---------- 읽기 설정 (설정 화면 + 읽기 화면 시트 공용) ---------- */
 function prefsHTML() {
   return `<div class="pv-wrap"><div class="preview" id="pv"><small class="pv-label">미리보기</small><sup>1</sup>여호와는 나의 목자시니 내가 부족함이 없으리로다</div>
-    <h2 class="sec">${ic('type')} 글꼴</h2><div class="fontlist">${FONTS.map((f) => `<button class="fontopt${f.id === S.font ? ' on' : ''}" data-font="${f.id}"><span><span class="nm" style="font-family:${esc(stackOf(f.id))}">${esc(f.name)} 가나다 Aa</span><small>${esc(f.desc)}</small></span>${f.id === S.font ? ic('check') : ''}</button>`).join('')}</div>
+    <h2 class="sec">${ic('type')} 글꼴</h2><div class="fontlist">${FONTS.map((f) => `<button class="fontopt${f.id === S.font ? ' on' : ''}" data-font="${f.id}"><span><span class="nm" style="font-family:${esc(stackOf(f.id))};font-size:${(1.25 * (f.scale || 1)).toFixed(2)}rem">${esc(f.name)} 가나다 Aa</span><small>${esc(f.desc)}</small></span>${f.id === S.font ? ic('check') : ''}</button>`).join('')}</div>
     <div class="card"><div class="setrow"><b>글자 크기</b><div class="stepper"><button class="iconbtn" id="sm" aria-label="작게">가-</button><output>${S.size + 1} / ${SIZES.length}</output><button class="iconbtn" id="lg" aria-label="크게">가+</button></div></div>
     <div class="setrow"><b>줄 간격</b><div class="chips">${['좁게', '보통', '넓게'].map((t, i) => `<button class="chip${S.lh === i ? ' on' : ''}" data-lh="${i}">${t}</button>`).join('')}</div></div></div>
     </div>
